@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Ff8.Accessibility.Menus;
+using Ff8.Launcher.Accessibility;
+
+namespace Ff8.Accessibility.Navigation;
+
+internal sealed class GameNavigation
+{
+    // The original character's default 48-unit collision radius is about
+    // 38 cm in this scale. The four-metre ambient range is 512 field units.
+    private const double UnitsPerMetre = 128;
+    private const double NearRadius = 4 * UnitsPerMetre;
+    private const int BeaconVoice = -1;
+    private static readonly int[] Keys = { 0x24, 0x23, 0x21, 0x22, 0x2E };
+    private static readonly NavigationAction[] KeyActions =
+    {
+        NavigationAction.PreviousCategory, NavigationAction.NextCategory,
+        NavigationAction.PreviousTarget, NavigationAction.NextTarget, NavigationAction.Toggle
+    };
+    private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects" };
+    private static readonly CueKind[] GroupKinds = { CueKind.Beacon, CueKind.Exit, CueKind.Person, CueKind.Object };
+
+    private readonly LauncherSpeech speech;
+    private readonly FieldCueAudio audio;
+    private readonly Action<string> log;
+    private readonly NavigationPad pad;
+    private AutoWalk walking;
+    private long steerDue;
+    private readonly Dictionary<int, long> due = new();
+    private readonly HashSet<CueKind> logged = new();
+    private readonly bool[] keysDown = new bool[Keys.Length];
+    private int field = -1, selected = -1, group;
+    private bool hasControl, guiding, routeBlocked;
+    private bool announcedBell, announcedGalleryClock;
+    private long beaconDue, galleryClockRetry;
+    private int announcedChicobos;
+    private int candidateChicobos;
+    private long chicobosSince;
+
+    private GameNavigation(LauncherSpeech speech, FieldCueAudio audio, Action<string> log, NavigationPad pad)
+    {
+        this.speech = speech;
+        this.audio = audio;
+        this.log = log;
+        this.pad = pad;
+    }
+
+    internal static void Run(string directory, Action<string> log, Func<bool> isEnabled, CancellationToken stop)
+    {
+        try
+        {
+            using var game = Process.GetCurrentProcess();
+            string root = Path.GetDirectoryName(Environment.ProcessPath);
+            GuestMemory memory = null;
+            var clock = Stopwatch.StartNew();
+            while (!stop.IsCancellationRequested && clock.ElapsedMilliseconds < 45000)
+            {
+                memory = GuestMemory.TryAttach(game, root);
+                if (memory != null) break;
+                stop.WaitHandle.WaitOne(120);
+            }
+
+            if (memory == null)
+            {
+                if (!stop.IsCancellationRequested) log("Field navigation did not find the FFVIII engine.");
+                return;
+            }
+
+            var options = new AccessibilityAudio(Path.Combine(directory, "preferences"), log);
+            using (memory)
+            using (var speaker = PrismNativeSpeaker.TryCreate(Path.Combine(directory, "prism.dll"), log))
+            using (var capture = MenuCapture.TryStart(directory, memory.EngineBase, log))
+            using (var audio = TryOpenCueAudio(directory, options, log))
+            using (var panel = capture == null ? null : AccessibilityPanel.Attach(directory, memory.EngineBase, log))
+            using (var pad = capture == null || speaker == null ? null : NavigationPad.Attach(directory, memory.EngineBase, log))
+            {
+                log("Field navigation attached to FFVIII process " + game.Id + ".");
+                var priority = new SpeechPriority(speaker);
+                var speech = new LauncherSpeech(priority, log);
+                var bank = DescriptionBank.TryLoad(directory, log);
+                var descriptions = bank != null && audio != null && capture != null
+                    ? new AudioDescriptions(bank, audio.Descriptions, options, memory, log) : null;
+                var accessibility = panel == null ? null : new AccessibilityMenu(options, speech, panel);
+                var menus = capture == null ? null : new MenuSpeech(memory, capture, speech,
+                    audio == null ? null : audio.PlayTriggerCue, accessibility);
+                var run = audio == null ? null : new GameNavigation(speech, audio, log, pad);
+                var reader = new FieldReader(memory);
+                var world = new WorldReader(memory);
+                bool HasFocus() => isEnabled() && ActiveWindowBelongsTo(game.Id);
+                while (!stop.IsCancellationRequested)
+                {
+                    bool focused = HasFocus();
+                    long now = clock.ElapsedMilliseconds;
+                    int room = -1;
+                    bool menu = focused && menus?.Update(now, HasFocus) == true;
+                    if (focused && !menu && run != null &&
+                        (reader.TryRead(out FieldSnapshot snapshot) ||
+                         world.TryRead(out snapshot, run.field == -2 && run.guiding ? run.selected : -1)) &&
+                        ActiveWindowBelongsTo(game.Id))
+                    {
+                        var action = pad?.Next(menus?.CanBrowseNavigation == true && HasFocus() ? snapshot.Id : 0)
+                            ?? NavigationAction.None;
+                        run.Update(snapshot, now, menus, action);
+                        if (menus?.CanDescribeRoom == true) room = snapshot.Id;
+                    }
+                    else
+                    {
+                        if (pad != null && (!focused || menus == null || !menus.PollBattlePad(pad, HasFocus)))
+                            pad.Suspend();
+                        run?.Suspend();
+                        // Several Tomb corridors reuse the same field number on reload.
+                        if (run != null && run.selected >= 0 && reader.IsChangingField()) run.ResetSelection();
+                        if (!focused) menus?.Clear();
+                    }
+                    descriptions?.Tick(now, focused && HasFocus(), menus.SettingsVisible, menus.InField,
+                        room, menus.VisibleEnemy, priority.Busy);
+                    int interval = run?.walking != null || menus?.NeedsFastPolling == true ? 8 : descriptions?.InMovie == true ? 22 :
+                        menu || run?.hasControl == true ? 38 : 75;
+                    stop.WaitHandle.WaitOne(interval);
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            log("Field navigation stopped. " + error);
+        }
+    }
+
+    private static FieldCueAudio TryOpenCueAudio(string directory, AccessibilityAudio options, Action<string> log)
+    {
+        try
+        {
+            return new FieldCueAudio(Path.Combine(directory, "navigation"), options);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NAudio.MmException or InvalidDataException)
+        {
+            log("Field cue audio could not start. " + error.Message);
+            return null;
+        }
+    }
+
+    private void Update(FieldSnapshot frame, long now, MenuSpeech menus, NavigationAction action)
+    {
+        if (field != frame.Id)
+        {
+            ResetSelection();
+            field = frame.Id;
+            announcedChicobos = candidateChicobos = 0;
+            announcedGalleryClock = false;
+            galleryClockRetry = 0;
+            log("Field navigation active in " + frame.Name + " (" + frame.Id + ").");
+        }
+        if (walking != null && (menus?.CanBrowseNavigation != true || !frame.OnFoot)) EndWalk();
+        if (!hasControl)
+        {
+            for (int i = 0; i < Keys.Length; i++) keysDown[i] = KeyIsDown(Keys[i]);
+            hasControl = true;
+        }
+        else
+        {
+            for (int i = 0; i < Keys.Length; i++)
+            {
+                bool down = KeyIsDown(Keys[i]);
+                if (down && !keysDown[i])
+                {
+                    var key = KeyActions[i];
+                    if (key == NavigationAction.Toggle && KeyIsDown(0x10))
+                    {
+                        // Ignore Ctrl/Alt combinations, including secure attention.
+                        key = KeyIsDown(0x11) || KeyIsDown(0x12) ? NavigationAction.None : NavigationAction.AutoWalk;
+                    }
+                    if (key != NavigationAction.None) Navigate(key, frame, menus, false);
+                }
+                keysDown[i] = down;
+            }
+        }
+
+        if (action != NavigationAction.None) Navigate(action, frame, menus, true);
+        if (frame.BellInReach && !announcedBell) Speak("Bell in reach.", interrupt: false);
+        announcedBell = frame.BellInReach;
+        if (frame.GalleryClockVisible && !announcedGalleryClock && now >= galleryClockRetry)
+        {
+            announcedGalleryClock = Speak(FieldReader.GalleryClockDescription, interrupt: false);
+            galleryClockRetry = now + 1000;
+        }
+        UpdateChicoboCount(frame.ChicobosInView, now);
+        UpdateProximity(frame, now);
+        if (guiding) UpdateBeacon(frame, now);
+    }
+
+    private void UpdateChicoboCount(int visible, long now)
+    {
+        if (visible != candidateChicobos)
+        {
+            candidateChicobos = visible;
+            chicobosSince = now;
+        }
+        if (visible == announcedChicobos || now - chicobosSince < 150) return;
+
+        Speak(visible switch
+        {
+            0 => "No chicobos in view.",
+            1 => "One chicobo in view.",
+            _ => visible + " chicobos in view."
+        }, interrupt: false);
+        announcedChicobos = visible;
+    }
+
+    private void Suspend()
+    {
+        EndWalk();
+        if (!hasControl) return;
+        // Retain a selection during temporary interruptions on the same field,
+        // but stop immediately and require a fresh snapshot before resuming.
+        audio.Clear();
+        due.Clear();
+        beaconDue = 0;
+        hasControl = announcedBell = false;
+    }
+
+    private void ResetSelection()
+    {
+        EndWalk();
+        guiding = false;
+        routeBlocked = false;
+        selected = -1;
+        audio.Clear();
+        due.Clear();
+        logged.Clear();
+    }
+
+    private void EndWalk()
+    {
+        if (walking == null) return;
+        pad.Halt();
+        walking = null;
+        guiding = routeBlocked = false;
+        audio.Stop(BeaconVoice);
+    }
+
+    private void Navigate(NavigationAction action, FieldSnapshot frame, MenuSpeech menus, bool controller)
+    {
+        if (action == NavigationAction.Open)
+        {
+            var target = frame.Targets.Find(item => item.Id == selected);
+            if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
+            Speak("Navigation. " + Groups[group] + ". " + (target != null ? target.Label + "." :
+                "Left and right for categories, up and down for targets. A to guide. X to auto-walk. B to stop."));
+            return;
+        }
+        if (walking != null)
+        {
+            EndWalk();
+            if (action is NavigationAction.AutoWalk or NavigationAction.Stop or NavigationAction.Toggle)
+            {
+                Speak("Auto-walk stopped.");
+                return;
+            }
+        }
+        if (action == NavigationAction.AutoWalk)
+        {
+            if (menus?.CanBrowseNavigation != true) return;
+            if (!frame.OnFoot || pad == null)
+            {
+                Speak(!frame.OnFoot ? "Auto-walk is only available on foot." : "Auto-walk unavailable.");
+                return;
+            }
+            var target = frame.Targets.Find(item => item.Id == selected);
+            if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
+            if (target == null)
+            {
+                Speak(selected < 0 ? "Select a target first." : "Target unavailable.");
+                return;
+            }
+            pad.Halt();
+            walking = new AutoWalk();
+            guiding = true;
+            routeBlocked = false;
+            steerDue = beaconDue = 0;
+            Speak("Auto-walk to " + target.Label + ".");
+            return;
+        }
+        if (action is NavigationAction.PreviousCategory or NavigationAction.NextCategory)
+        {
+            group = (group + Groups.Length + (action == NavigationAction.PreviousCategory ? -1 : 1)) % Groups.Length;
+            selected = -1;
+            guiding = false;
+            routeBlocked = false;
+            audio.Stop(BeaconVoice);
+            Speak(Groups[group]);
+            return;
+        }
+
+        if (action == NavigationAction.Stop || (action == NavigationAction.Toggle && guiding))
+        {
+            guiding = false;
+            routeBlocked = false;
+            audio.Stop(BeaconVoice);
+            Speak("Beacon off.");
+            return;
+        }
+
+        if (action == NavigationAction.Guide && selected >= 0 && !frame.Targets.Exists(t => t.Id == selected))
+        {
+            if (guiding && frame.ContinuedBeacon?.Id == selected)
+            {
+                Speak("Beacon on. " + frame.ContinuedBeacon.Label + ".");
+                return;
+            }
+            ResetSelection();
+            Speak("Target unavailable.");
+            return;
+        }
+        var visible = frame.Targets
+            .Where(target => group == 0 || target.Kind == GroupKinds[group])
+            .OrderBy(target => frame.Player.Position.Distance(target.Location.Position))
+            .ThenBy(target => target.Id)
+            .ToList();
+        if (visible.Count == 0)
+        {
+            guiding = false;
+            selected = -1;
+            audio.Stop(BeaconVoice);
+            if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
+            Speak("No reachable targets in view.");
+            return;
+        }
+
+        int current = visible.FindIndex(target => target.Id == selected);
+        if (action is NavigationAction.Guide or NavigationAction.Toggle)
+        {
+            FieldTarget target = visible[Math.Max(0, current)];
+            selected = target.Id;
+            guiding = true;
+            routeBlocked = false;
+            beaconDue = 0;
+            Speak("Beacon on. " + target.Label + ".");
+            return;
+        }
+
+        int direction = action == NavigationAction.PreviousTarget ? -1 : 1;
+        int next = current < 0 ? 0 : (current + direction + visible.Count) % visible.Count;
+        if (controller) guiding = false;
+        selected = visible[next].Id;
+        routeBlocked = false;
+        beaconDue = 0;
+        audio.Stop(BeaconVoice);
+        Speak(visible[next].Label + ".");
+    }
+
+    private void UpdateProximity(FieldSnapshot frame, long now)
+    {
+        var eligible = new HashSet<int>();
+        double defaultRadius = frame.Terrain == null ? NearRadius : 768;
+        foreach (FieldTarget target in frame.Targets
+                     .OrderBy(item => frame.Player.Position.PlanarDistance(item.Location.Position)).Take(32))
+        {
+            FieldPoint point = target.Location.Position;
+            double near = target.ProximityRadius > 0 ? target.ProximityRadius : defaultRadius;
+            double distance = frame.Player.Position.PlanarDistance(point);
+            if (distance >= near || Math.Abs(frame.Player.Position.Z - point.Z) > 1.85 * UnitsPerMetre ||
+                !(frame.Terrain?.Traversable(frame.Player.Position, point) ??
+                    frame.Mesh.Traversable(frame.Player, target.Location, frame.Locks)))
+                continue;
+
+            eligible.Add(target.Id);
+            if (due.TryGetValue(target.Id, out long deadline) && now < deadline) continue;
+            double proportion = distance / near;
+            int cooldown;
+            double gain;
+            switch (target.Kind)
+            {
+                case CueKind.Exit:
+                    cooldown = 3200;
+                    gain = Math.Min(1, (1 - proportion) / 0.8) * 0.8;
+                    if (target.ProximityRadius > 0) gain = Math.Max(0.25, gain);
+                    break;
+                case CueKind.Person:
+                    cooldown = 620 + (int)Math.Round(580 * proportion);
+                    gain = 0.88 - 0.65 * proportion;
+                    break;
+                default:
+                    cooldown = 1080 + (int)Math.Round(620 * proportion);
+                    gain = 0.88 - 0.65 * proportion;
+                    break;
+            }
+
+            due[target.Id] = now + cooldown;
+            audio.Play(target.Id, target.Kind, frame.Azimuth(point), gain);
+            LogFirstCue(target.Kind, frame);
+        }
+
+        foreach (int id in due.Keys.Where(id => !eligible.Contains(id)).ToArray())
+        {
+            due.Remove(id);
+            audio.Stop(id);
+        }
+    }
+
+    private void UpdateBeacon(FieldSnapshot frame, long now)
+    {
+        FieldTarget target = frame.Targets.Find(item => item.Id == selected);
+        if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
+        if (target == null)
+        {
+            EndWalk();
+            guiding = false;
+            selected = -1;
+            audio.Stop(BeaconVoice);
+            Speak("Target unavailable.");
+            return;
+        }
+
+        if (now < (walking == null ? beaconDue : steerDue)) return;
+        var route = frame.Terrain == null
+            ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
+            : frame.Terrain.FindRoute(frame.Player.Position, target.Location.Position, target.Approach,
+                target.StopAtInteractionRange ? target.InteractionDistance : 0, target.Waypoints);
+        if (route == null)
+        {
+            EndWalk();
+            guiding = false;
+            audio.Stop(BeaconVoice);
+            Speak("No walkable route.");
+            return;
+        }
+
+        if (frame.Terrain == null)
+            route = frame.Mesh.Detour(frame.Player, target.Location, route, frame.Locks,
+                frame.Reachable, frame.Obstacles, target.Id);
+        if (route == null)
+        {
+            EndWalk();
+            audio.Stop(BeaconVoice);
+            if (!routeBlocked) Speak("Path blocked.");
+            routeBlocked = true;
+            beaconDue = now + 300;
+            return;
+        }
+        routeBlocked = false;
+
+        FieldPoint start = frame.Player.Position;
+        double distance = 0;
+        foreach (FieldPoint waypoint in route)
+        {
+            distance += start.Distance(waypoint);
+            start = waypoint;
+        }
+        double remaining = Math.Max(0, distance - (target.StopAtInteractionRange ? 0 : target.InteractionDistance));
+        if (remaining <= (walking != null && target.InteractionDistance < 24 ? 14 : 3) && target.Kind != CueKind.Exit)
+        {
+            EndWalk();
+            guiding = false;
+            audio.Stop(BeaconVoice);
+            Speak("Reached " + target.Label.ToLowerInvariant() + ".");
+            return;
+        }
+
+        if (walking != null)
+        {
+            int direction = walking.Step(frame, target, route, distance, now);
+            int result = direction == 0 ? 0 : pad.Drive(frame.Id, direction);
+            if (result != 1)
+            {
+                EndWalk();
+                Speak(direction == 0 ? "Path blocked. Auto-walk stopped." :
+                    result == -1 ? "Auto-walk unavailable." : "Auto-walk stopped.");
+                return;
+            }
+            steerDue = now + 24;
+            if (now < beaconDue) return;
+        }
+        if (route.Count == 0) return;
+
+        // Stay with the first walkable leg until it becomes very short. A
+        // target near a corner never plays from the inaccessible straight line.
+        FieldPoint toward = route[0];
+        double azimuth = frame.Azimuth(toward);
+        audio.Play(BeaconVoice, CueKind.Beacon, azimuth, 0.92);
+        double metres = remaining / UnitsPerMetre;
+        beaconDue = now + 220 + (int)Math.Round(980 * metres / (metres + 6));
+        LogFirstCue(CueKind.Beacon, frame);
+    }
+
+    private void LogFirstCue(CueKind kind, FieldSnapshot frame)
+    {
+        if (logged.Add(kind))
+            log("Field navigation played " + kind + " in " + frame.Name + " (" + frame.Id + ").");
+    }
+
+    private bool Speak(string text, bool interrupt = true)
+    {
+        speech.ResetDeduplication();
+        return speech.Speak(text, interrupt);
+    }
+
+    private static bool ActiveWindowBelongsTo(int pid)
+    {
+        IntPtr window = GetForegroundWindow();
+        return window != IntPtr.Zero && GetWindowThreadProcessId(window, out uint owner) != 0 && owner == pid;
+    }
+
+    private static bool KeyIsDown(int code) => (GetAsyncKeyState(code) & 0x8000) != 0;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+}
+

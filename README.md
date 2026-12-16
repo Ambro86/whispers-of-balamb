@@ -1,0 +1,53 @@
+# Whispers of Balamb
+
+Version 0.1.218 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
+
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.218/WhispersOfBalamb-v0.1.218-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.218) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+
+## Choose one installation method
+
+Close the game and its launcher. The game needs the [Windows x86 .NET 9 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) and the launcher needs .NET Framework 4.8. Choose **x86** even on a 64-bit PC. No separate installation of Reloaded II, Prism or narration is necessary.
+
+### Amethyst Accessibility Mod Manager
+
+1. Enable the buu420 catalog and Beta releases. Refresh Mods.
+2. Find **Whispers of Balamb (Beta)** for Final Fantasy VIII Remastered. Choose Install.
+3. Allow the pre-install script. It verifies the supported files and prepares an accessible launcher from your original launcher in the manager's temporary folder. Amethyst records the installed files and backs up the originals. Use Amethyst to update or uninstall.
+
+### Windows ZIP
+
+1. Download the ZIP ending in **beta-windows.zip**. Extract it outside your game folder. GitHub's automatic source archives contain code only.
+2. Run **Install.cmd**. Select the game folder if prompted. It contains FFVIII.exe and FFVIII_LAUNCHER.exe. You can also pass the quoted folder path to Install.cmd.
+3. Keep the extracted folder. Run **Restore.cmd** to remove this installation and restore backed-up files. Use the same installation method to update. Restore before switching methods.
+
+Setup checks the original game and launcher and stops on conflicting files. If another mod owns dinput8.dll, keep a backup and resolve the conflict first. The Japanese executable and the non-remastered PC edition are unsupported.
+
+## First launch
+
+Start your screen reader, then start the game normally from Steam. Use Tab and Shift + Tab in the launcher. Prism speaks menus, dialogue, battle commands and targets, shops, save and load screens, and Triple Triad. Some story scenes require movement. Follow the spoken movement prompt in the hallway with Quistis.
+
+Press Escape for the System Menu, open Game Options and move to **Accessibility** at the bottom. Use Confirm and Back as usual. Up and Down select an option. Left and Right change it. Adjust beacon and notification volumes, turn descriptions on or off, or reset room and enemy descriptions. Confirm a reset twice within 15 seconds.
+
+## Navigation
+
+- **Home and End** change categories. **Page Up and Page Down** change targets.
+- **Delete** toggles a directional beacon. With the beacon alone you control movement.
+- **Shift + Delete** starts or stops auto-walk to a selection on foot. Move manually at any time to take over.
+- On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
+- Auto-walk stops after crossing a selected automatic exit. Confirm interactions yourself. If a route is blocked, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
+
+## Battle
+
+With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left and Right select a party member. Up repeats HP. Down reads active effects. Battle time continues. LT + RT still flees.
+
+## Beta coverage
+
+The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per installation until reset. More rooms, battles, routes and menu states need player testing.
+
+Please report the area, menu or battle, what you pressed and what you heard. Keep saves and personal information out of public reports.
+
+## Source and credits
+
+[Build instructions](https://github.com/buu420/whispers-of-balamb/blob/main/BUILD.md) · [GPL-3.0](LICENSE) · [Third-party notices](notices/README.md)
+
+Whispers of Balamb is a community accessibility mod by buu420. Thanks to the Blind Soldier and Resonance projects for the launcher, loader and navigation work. Audio descriptions generated with ViddyScribe (https://viddyscribe.com). Movie scripts were reviewed and the voice recordings were produced locally. The game and its trademarks belong to their respective owners.

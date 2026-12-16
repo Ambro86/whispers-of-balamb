@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <AssemblyName>Ff8.FieldHost</AssemblyName>
+    <PlatformTarget>x86</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Target Name="RequireReloadedSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(ReloadedSdk)' == '' Or !Exists('$(ReloadedSdk)/Reloaded.Mod.Loader.dll')"
+      Text="Set ReloadedSdk to Blind Soldier's verified Reloaded-II Loader/X86 folder." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="Reloaded.Mod.Loader" HintPath="$(ReloadedSdk)/Reloaded.Mod.Loader.dll" />
+    <Reference Include="Reloaded.Mod.Loader.IO" HintPath="$(ReloadedSdk)/Reloaded.Mod.Loader.IO.dll" />
+    <Reference Include="Reloaded.Mod.Interfaces" HintPath="$(ReloadedSdk)/Reloaded.Mod.Interfaces.dll" />
+    <Reference Include="Reloaded.Memory" HintPath="$(ReloadedSdk)/Reloaded.Memory.dll" />
+  </ItemGroup>
+</Project>

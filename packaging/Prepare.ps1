@@ -1,0 +1,114 @@
+# PowerShell 5.1. Amethyst runs this in the temporary extraction of the ZIP.
+# Windows setup also uses a disposable copy. All writes go to staging.
+param([Parameter(Mandatory)][string]$gameFolder, [Parameter(Mandatory)][string]$modFolder,
+      [switch]$Standalone)
+$ErrorActionPreference = 'Stop'
+$game = (Get-Item -LiteralPath $gameFolder).FullName
+$files = (Get-Item -LiteralPath (Join-Path $modFolder 'files')).FullName
+$tools = Join-Path $files 'Build'
+if ($game -eq $files -or $game.StartsWith($files + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Extract and run setup outside the game folder.'
+}
+function Digest([string]$path) {
+    if (![IO.File]::Exists($path)) { return '' }
+    $stream = [IO.File]::OpenRead($path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+function Safe-Relative([string]$path) {
+    if ($path -match '(^|\\)\.\.?($|\\)|[:/]|^\\' -or !$path) { throw "Invalid package path $path" }
+    $cursor = $game
+    foreach ($part in $path.Split('\')) {
+        $cursor = Join-Path $cursor $part
+        if ((Test-Path -LiteralPath $cursor) -and ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Refusing a linked destination at $cursor"
+        }
+    }
+    return $cursor
+}
+function Test-RunningCopy {
+    foreach ($proc in @(Get-Process -Name FFVIII,FFVIII_LAUNCHER -ErrorAction SilentlyContinue)) {
+        if (!$proc.Path -or [IO.Path]::GetDirectoryName($proc.Path) -eq $game) { return $true }
+    }
+    return $false
+}
+if (Test-RunningCopy) {
+    throw 'Close Final Fantasy VIII Remastered and its launcher, then try again.'
+}
+$stock = '0527A368C9CC893671FA841DC521BB399078B2F951F4D8BA94C1702B879377FD'
+$patched = 'A72BD44EA198DFE45460DBD3D58298CC2D874A7950E34E0B01211B7976613051'
+$gameExe = Safe-Relative 'FFVIII.exe'
+$launcher = Safe-Relative 'FFVIII_LAUNCHER.exe'
+$profile = Safe-Relative 'Reloaded-II\Apps\ffviii.exe\AppConfig.json'
+if ((Digest $gameExe) -ne 'D91B873C7A16B1C7DB1100CFD039D8D921F4D3632E6DD94EF0BA3913E1B18C9B' -or
+    (Digest (Safe-Relative 'FFVIII_EFIGS.dll')) -ne 'B0097E4EDD96FA2C32745B04328939EB8D182C2E89121D51405BC486B13F9108') {
+    throw 'Choose the English Steam installation of Final Fantasy VIII Remastered, build 8131267. This copy is missing or unsupported.'
+}
+$dotnet = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'dotnet'
+$dotnetExe = Join-Path $dotnet 'dotnet.exe'
+if (![IO.File]::Exists($dotnetExe) -or !(Get-ChildItem "$dotnet\host\fxr\9.*\hostfxr.dll" -ErrorAction SilentlyContinue) -or
+    !(Get-ChildItem "$dotnet\shared\Microsoft.NETCore.App\9.*\coreclr.dll" -ErrorAction SilentlyContinue)) {
+    throw 'Install the Windows x86 .NET 9 Runtime from https://dotnet.microsoft.com/download/dotnet/9.0 and run setup again. The game is 32-bit, even on 64-bit Windows.'
+}
+if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -Name Release).Release -lt 528040) {
+    throw 'Install .NET Framework 4.8 for the Steam launcher.'
+}
+if (!$Standalone -and (Test-Path -LiteralPath "$game\WhispersOfBalamb\Standalone\installed.json")) {
+    throw 'Remove the standalone installation with Restore.cmd before switching to Amethyst.'
+}
+$inventory = [IO.File]::ReadAllText("$tools\Inventory.json") | ConvertFrom-Json
+$prior = @{}
+if ($Standalone -and (Test-Path -LiteralPath "$game\WhispersOfBalamb\Standalone\installed.json")) {
+    $receipt = [IO.File]::ReadAllText("$game\WhispersOfBalamb\Standalone\installed.json") | ConvertFrom-Json
+    foreach ($row in $receipt) { $prior[$row.Path] = $row.Hash }
+}
+foreach ($entry in $inventory.PSObject.Properties) {
+    $key = $entry.Name
+    $target = Safe-Relative $key
+    if ((Digest (Join-Path $files $key)) -ne $entry.Value) { throw "Damaged package file $key" }
+    if ($key.StartsWith('Build\') -or !(Test-Path -LiteralPath $target)) { continue }
+    $old = Digest $target
+    if ($old -eq $entry.Value -or ($old -and $prior[$key] -eq $old)) { continue }
+    # These are the three dated development files allowed on the original
+    # tester installation. Other unowned differences must be resolved first.
+    $legacy = @{
+        'Ff8.Launcher.Accessibility.dll' = '5F62971430EA7C6662566E2CED237D39A3D033B2111AC4E400BC01017E5944E4'
+        'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = 'CD3F6D0089F6807FECB657EDF140144EC37CB1BB48517FA5332A22E622BC7C1C'
+        'Reloaded-II\Mods\ff8.accessibility.field\AudioDescriptions.txt' = 'B56140BA58959CCAF49824E33187BA152449D9C249713756AF60586D37F0588C'
+    }
+    if (!$old -or $legacy[$key] -ne $old) { throw "Another installation owns $key. Back it up and resolve the conflict first." }
+}
+$original = $launcher
+if ((Digest $launcher) -eq $patched) {
+    $original = Safe-Relative 'FF8LauncherAccess\FFVIII_LAUNCHER.original.exe'
+    if ($Standalone -and $prior['FFVIII_LAUNCHER.exe'] -eq $patched -and
+        [IO.File]::Exists("$game\WhispersOfBalamb\Standalone\original\FFVIII_LAUNCHER.exe")) {
+        $candidate = Safe-Relative 'WhispersOfBalamb\Standalone\original\FFVIII_LAUNCHER.exe'
+        if ((Digest $candidate) -eq $stock) { $original = $candidate }
+    }
+}
+if ((Digest $original) -ne $stock) { throw 'The original Steam launcher is missing or modified. Restore your original launcher before installing.' }
+$localLauncher = Join-Path $tools 'Launcher.local'
+$localProfile = Join-Path $tools 'Profile.local'
+if ([IO.File]::Exists($profile)) {
+    $existing = [IO.File]::ReadAllText($profile) | ConvertFrom-Json
+    if ($existing.AppLocation -ne $gameExe -or 'ff8.accessibility.field' -notin $existing.EnabledMods) {
+        throw 'This Reloaded II profile belongs to a different installation.'
+    }
+    [IO.File]::Copy($profile, $localProfile, $true)
+} else {
+    $app = [ordered]@{
+        AppId='ffviii.exe'; AppName='Final Fantasy VIII Remastered'; AppLocation=$gameExe
+        AppArguments=''; AppIcon=''; AutoInject=$false; EnabledMods=@('ff8.accessibility.field')
+        WorkingDirectory=$game; PluginData=@{}; SortedMods=@('ff8.accessibility.field')
+        PreserveDisabledModOrder=$true; DontInject=$false; IsMsStore=$false
+    }
+    [IO.File]::WriteAllText($localProfile, ($app | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+}
+$runtime = Join-Path $files 'Ff8.Launcher.Accessibility.dll'
+$config = Join-Path $files 'Reloaded-II\Loader\X86\Reloaded.Mod.Loader.runtimeconfig.json'
+& $dotnetExe exec --runtimeconfig $config "$tools\Ff8.Launcher.Patch.dll" $original $runtime $localLauncher
+if ($LASTEXITCODE -ne 0 -or (Digest $localLauncher) -ne $patched) { throw 'Launcher patch verification failed. No game files were changed.' }
+if (Test-RunningCopy) { throw 'The game or launcher started during setup. Close it and try again.' }
+Write-Output 'Whispers of Balamb verified the game, prepared the local Steam launcher and created the portable profile.'

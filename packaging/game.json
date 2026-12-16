@@ -1,0 +1,99 @@
+{
+  "gameId": "final-fantasy-viii-remastered",
+  "displayName": "Final Fantasy VIII Remastered",
+  "modName": "Whispers of Balamb (Beta)",
+  "description": "Whispers of Balamb adds screen reader access to the Steam launcher and English Windows version of Final Fantasy VIII Remastered. Prism reads dialogue, menus, battle commands, shops, save and load screens, and Triple Triad.\n\n## Getting started\n\nUse Steam build 8131267 with the language set to English. Close the game and launcher before installing. The game needs the Windows x86 .NET 9 Runtime even on 64-bit Windows. Start your screen reader, then launch the game normally from Steam.\n\n## Navigation\n\n- Home and End change category. Page Up and Page Down select a target.\n- Delete toggles manual beacon guidance. Shift + Delete starts or stops auto-walk on foot. Move manually to take over.\n- Hold LT or L2. D-pad Left and Right change category. Up and Down select a target. A or Cross starts guidance. X or Square starts auto-walk. B or Circle stops it.\n- An automatic exit stops the walk in the next area. Use Confirm yourself to talk or interact.\n\n## Battle\n\nHold LT or L2 to hear health. Use D-pad Left and Right to change party member, Up for HP and Down for status effects.\n\n## Accessibility settings\n\nOpen the System Menu with Escape. Choose Game Options, then Accessibility at the bottom. Adjust beacon, notifications and descriptions or reset room and enemy narration. Includes 399 recorded clips across movies, credits, nine early rooms and five enemies. Some routes and menus still need player testing.\n\nUse one installation method. Amethyst backs up the original launcher and restores it when you uninstall.",
+  "steamAppId": "1026680",
+  "exeName": "FFVIII.exe",
+  "probeRules": [
+    {
+      "type": "fileExists",
+      "relativePath": "FFVIII.exe"
+    },
+    {
+      "type": "fileExists",
+      "relativePath": "FFVIII_LAUNCHER.exe"
+    },
+    {
+      "type": "fileExists",
+      "relativePath": "FFVIII_EFIGS.dll"
+    }
+  ],
+  "tags": [
+    "accessibility",
+    "beta"
+  ],
+  "languages": [
+    "en"
+  ],
+  "dependencies": [
+    {
+      "id": "dotnet-9-runtime-x86",
+      "type": "system",
+      "targetPlatforms": [
+        "windows"
+      ],
+      "minVersion": "9.0.0",
+      "check": {
+        "filePath": "C:\\Program Files (x86)\\dotnet\\shared\\Microsoft.NETCore.App"
+      },
+      "fix": {
+        "downloadUrl": "https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.23/dotnet-runtime-9.0.23-win-x86.exe",
+        "autoInstall": {
+          "kind": "runInstaller",
+          "args": [
+            "/install",
+            "/quiet",
+            "/norestart"
+          ],
+          "needsAdmin": true,
+          "sha256": "5eddbb8ede5f3839048304d1c927ee9f5c89a92377ac236b7bf0ec28554ab2f4"
+        }
+      },
+      "required": true
+    },
+    {
+      "id": "dotnet-framework-4.8",
+      "type": "system",
+      "targetPlatforms": [
+        "windows"
+      ],
+      "minVersion": "528040",
+      "check": {
+        "registryKey": "SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full",
+        "registryValue": "Release",
+        "registryHive": "HKLM",
+        "registryView": "both",
+        "filePath": null
+      },
+      "fix": {
+        "downloadUrl": "https://download.microsoft.com/download/f/3/a/f3a6af84-da23-40a5-8d1c-49cc10c8e76f/NDP48-x86-x64-AllOS-ENU.exe",
+        "bundledPath": null,
+        "autoInstall": {
+          "kind": "runInstaller",
+          "args": [
+            "/q",
+            "/norestart"
+          ],
+          "needsAdmin": true,
+          "sha256": "0a3a390c47e639d0f7fc65b21195fee6b7f65b066f80f70c60fab191d14b7e40"
+        },
+        "xlm": null
+      },
+      "required": true,
+      "isGameInstaller": false,
+      "versionDiscovery": null
+    }
+  ],
+  "defaultPreInstall": {
+    "executable": "files/Prepare.ps1",
+    "needsAdmin": false,
+    "failureFatal": true,
+    "what": "Verify build 8131267, .NET, package integrity, and file ownership. Prepare the accessible launcher and Reloaded II profile from this installation.",
+    "why": "The launcher is built locally so that your copy of the game supplies the original files. Amethyst can restore those files on uninstall.",
+    "modifies": "Writes the generated launcher and profile only to temporary staging. Amethyst installs the launcher, mod files and portable profile. No saves or game settings are edited.",
+    "installToGameFolder": false,
+    "runOnUpdate": true,
+    "runFromGameFolder": false
+  }
+}

@@ -1,0 +1,12 @@
+LIBRARY ff8-access-options
+EXPORTS
+    OptionsStart
+    OptionsRead
+    OptionsShow
+    OptionsClose
+    OptionsStop
+    OptionsStatus
+    NavigationPadStart
+    NavigationPadRead
+    NavigationWalk
+    NavigationPadStop

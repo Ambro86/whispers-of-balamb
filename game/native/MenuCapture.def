@@ -1,0 +1,7 @@
+LIBRARY ff8-menu-capture
+EXPORTS
+    FF8MenuCaptureStart
+    FF8MenuCaptureStop
+    FF8MenuCaptureRead
+    FF8BattlePopupsStart
+    FF8BattlePopupsRead

@@ -1,0 +1,11 @@
+using System;
+int count = 0;
+void Check(bool passed, string description)
+{
+    if (!passed) throw new InvalidOperationException(description);
+    Console.WriteLine("PASS " + description);
+    count++;
+}
+AutoWalkChecks.Run(Check);
+BattlePartyChecks.Run(Check);
+Console.WriteLine($"{count} checks passed.");

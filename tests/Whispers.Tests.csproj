@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\game\Navigation\*.cs" />
+    <Compile Include="..\game\Menus\*.cs" />
+    <Compile Include="..\launcher\Runtime\ISpeechOutput.cs" />
+    <Compile Include="..\launcher\Runtime\LauncherSpeech.cs" />
+    <Compile Include="..\launcher\Runtime\PrismNativeSpeaker.cs" />
+    <PackageReference Include="NAudio.WinMM" Version="2.3.0" />
+  </ItemGroup>
+</Project>

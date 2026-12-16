@@ -1,0 +1,15 @@
+{
+  "ModId": "ff8.accessibility.field",
+  "ModName": "Whispers of Balamb",
+  "ModAuthor": "buu420",
+  "ModVersion": "0.1.218",
+  "ModDescription": "Prism menus, field text, story controls, audio descriptions and navigation. Choose Accessibility at the bottom of Game Options.",
+  "ModDll": "Ff8.Accessibility.Reloaded.dll",
+  "ModR2RManagedDll32": "",
+  "ModR2RManagedDll64": "",
+  "ModNativeDll32": "",
+  "ModNativeDll64": "",
+  "ModDependencies": [],
+  "OptionalDependencies": [],
+  "SupportedAppId": [ "ffviii.exe" ]
+}

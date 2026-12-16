@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>Ff8.Accessibility.Reloaded</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x86</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;descriptions\**</DefaultItemExcludes>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Host\**\*.cs" />
+    <PackageReference Include="Reloaded.Mod.Interfaces" Version="2.5.0" ExcludeAssets="runtime" />
+    <PackageReference Include="NAudio.WinMM" Version="2.3.0" />
+    <Compile Include="..\launcher\Runtime\ISpeechOutput.cs" Link="Speech\ISpeechOutput.cs" />
+    <Compile Include="..\launcher\Runtime\LauncherSpeech.cs" Link="Speech\LauncherSpeech.cs" />
+    <Compile Include="..\launcher\Runtime\PrismNativeSpeaker.cs" Link="Speech\PrismNativeSpeaker.cs" />
+    <None Update="ModConfig.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,42 @@
+Whispers of Balamb for Final Fantasy VIII Remastered
+
+Controller navigation
+
+Hold LT (L2) while exploring a field or the world map. Prism reads the current category and selection. Use D-pad Left and Right to change categories, and Up and Down to browse targets. Hold a direction to repeat. The categories are All targets, Exits, People and Objects.
+
+While holding LT, press A (Cross) to start the beacon for manual movement or B (Circle) to stop guidance. Release LT before browsing again. If you have not picked a target, A guides to the nearest available one in the category. Changing the category or browsing another target stops the old beacon.
+
+Release LT for ordinary controls. LT with a left stick click opens the System Menu, LT with a right stick click shows control mapping, and LT with RT still works in battle.
+
+Keyboard navigation uses Home and End for categories, Page Up and Page Down for targets, and Delete to toggle the beacon.
+
+Auto-walk
+
+On foot, select a target first. Press Shift+Delete, or hold LT (L2) and press X (Square). You can release both buttons. Auto-walk follows the beacon to the selected target. It crosses a selected automatic exit and stops in the next area. You still press Confirm yourself to talk, examine, board or use an entrance that requires it.
+
+To stop, move manually, press Shift+Delete again, or use LT + B (L2 + Circle). Changing targets, opening a menu, losing focus, a battle or a cutscene also stops the walk. If the path is blocked, you can reposition and start again.
+
+Battle party information
+
+While the party is visible in battle, hold LT (L2) to hear the selected member's current and maximum HP. The first party member is selected at the start of a battle.
+
+Keep holding LT and press D-pad Left or Right to select the previous or next party member. Empty slots are skipped. Up reads HP again. Down lists the member's active status effects, including KO, or tells you there are none. Press again for a fresh reading.
+
+Checking a member leaves your command and battle target alone. Battle time continues as usual. Release LT to use the D-pad normally. LT and RT together still flee.
+
+Game Options > Accessibility
+
+Open the System Menu with Escape, then confirm Game Options. Move down past System and Edit Controls to Accessibility. Press the usual Confirm button to open it. On the keyboard, Enter confirms and Escape goes back.
+
+Use Up and Down to choose a setting. Left lowers a volume or switches a setting off. Right raises a volume or switches a setting on. Changes take effect immediately. Back returns to Accessibility in Game Options. You can also select Back to Game Options and confirm.
+
+To hear room or battle descriptions again, choose the corresponding reset row and confirm twice within 15 seconds. Back cancels a pending reset. Moving away or switching windows also cancels it.
+
+The beacon uses its own volume. Notifications include timing alerts and nearby NPCs, objects and exits. Each nearby sound also has its own level. The two levels multiply, so setting either to zero mutes that sound. These settings leave Prism and the game's own audio controls alone.
+
+Audio descriptions have a master switch, separate movie, room and battle switches, and a volume that goes up to 200 percent. Completed room and battle clips play once until you clear their category. The two histories cover this mod installation across saves. A reset never changes a game save. Movie descriptions play each time a supported movie runs.
+
+This set includes 365 lines for 104 movie tracks, 20 lines for the credits, nine early rooms and five enemies. Leave the enemy's name selected in the visible target list to hear its description. Prism output and game settings take priority.
+
+Audio descriptions generated with ViddyScribe (https://viddyscribe.com).
+ViddyScribe supplied the movie scripts. They were reviewed against the game footage. Narration was rendered locally in the author's voice.

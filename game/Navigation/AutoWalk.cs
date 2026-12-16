@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ff8.Accessibility.Navigation;
+
+// One selection in one controllable scene. This follows the same currently
+// walkable route as the beacon. Only direction bits can leave this class.
+internal sealed class AutoWalk
+{
+    private static readonly int[] Compass = { 1, 9, 8, 10, 2, 6, 4, 5 };
+    private int crossingDirection, lastDirection;
+    private long crossingUntil, progressAt;
+    private double bestDistance = double.PositiveInfinity;
+    private FieldPoint crossingStart;
+    private double crossingLimit;
+
+    internal static int Direction(double degrees) =>
+        Compass[(int)Math.Round(degrees / 45, MidpointRounding.AwayFromZero) & 7];
+
+    // A clear line to the waypoint can become blocked when rounded to the
+    // nearest D-pad direction. Check the actual next couple of field steps.
+    private static int FieldDirection(FieldSnapshot frame, int targetId, FieldPoint toward, double gap)
+    {
+        double azimuth = frame.Azimuth(toward);
+        int sector = (int)Math.Round(azimuth / 45, MidpointRounding.AwayFromZero);
+        int direct = Compass[sector & 7];
+        if (frame.Mesh == null || gap < 36 || Clear(sector)) return direct;
+        int side = azimuth < 45 * sector ? -1 : 1;
+        if (Clear(sector + side)) return Compass[(sector + side) & 7];
+        if (Clear(sector - side)) return Compass[(sector - side) & 7];
+        // The native resolver can still slide along narrow edges.
+        return direct;
+
+        bool Clear(int step)
+        {
+            var start = frame.Player.Position;
+            double angle = frame.FieldYaw * Math.PI / 128 - step * Math.PI / 4;
+            double length = Math.Min(80, gap);
+            var next = new FieldPoint(start.X + Math.Sin(angle) * length,
+                start.Y - Math.Cos(angle) * length, start.Z);
+            if (!frame.Mesh.TryLocate(next, frame.Locks, frame.Reachable, out var floor, 96) ||
+                !frame.Mesh.Traversable(frame.Player, floor, frame.Locks)) return false;
+            foreach (var body in frame.Obstacles)
+            {
+                if (body.Id == targetId) continue;
+                var closest = FieldPoint.ClosestOnLine(start, floor.Position, body.Position);
+                // Include the party's footprint while steering. At the side
+                // hangar, two 48-unit bodies can still collide at 76 units.
+                // Always allow a step that moves away from a nearby actor.
+                // Keep two units of tolerance at a tangent. A legal diagonal
+                // step can briefly skim the edge between successive frames.
+                if (Math.Abs(closest.Z - body.Position.Z) < 128 && closest.PlanarDistance(start) > 1 &&
+                    closest.PlanarDistance(body.Position) < body.Radius + 46) return false;
+            }
+            return true;
+        }
+    }
+
+    internal int Step(FieldSnapshot frame, FieldTarget target, IReadOnlyList<FieldPoint> route,
+        double distance, long now)
+    {
+        var player = frame.Player.Position;
+        if (crossingDirection != 0)
+        {
+            if (now >= crossingUntil || player.PlanarDistance(crossingStart) >= crossingLimit) return 0;
+            return crossingDirection;
+        }
+        if (distance + 20 < bestDistance)
+        {
+            bestDistance = distance;
+            progressAt = now;
+        }
+        if (now - progressAt >= 2000 || route.Count == 0) return 0;
+
+        int leg = 0;
+        while (leg + 1 < route.Count && player.PlanarDistance(route[leg]) < 36) leg++;
+        var toward = route[leg];
+        double gap = player.PlanarDistance(toward);
+        int direction = gap > 1 ? FieldDirection(frame, target.Id, toward, gap) : lastDirection;
+        if (target.Kind == CueKind.Exit && leg == route.Count - 1 && gap < 56)
+        {
+            // The last visible floor point can be several steps before the
+            // actual line. Continue across the selected segment, never chase
+            // the approach point backwards or start a route in the next area.
+            double extra = 0;
+            if (target.GateA is FieldPoint a && target.GateB is FieldPoint b)
+            {
+                double dx = b.X - a.X, dy = b.Y - a.Y;
+                double length2 = dx * dx + dy * dy;
+                if (length2 > 1)
+                {
+                    double t = ((player.X - a.X) * dx + (player.Y - a.Y) * dy) / length2;
+                    var gate = FieldPoint.Between(a, b, Math.Clamp(t, 0.06, 0.94));
+                    extra = player.PlanarDistance(gate);
+                    if (extra > 1) direction = Direction(frame.Azimuth(gate));
+                    else if (lastDirection != 0) direction = lastDirection;
+                }
+            }
+            crossingStart = player;
+            crossingLimit = Math.Min(1050, extra + 160);
+            crossingUntil = now + Math.Min(1800, 450 + (long)(extra * 1.5));
+            crossingDirection = direction;
+        }
+        return lastDirection = direction;
+    }
+}

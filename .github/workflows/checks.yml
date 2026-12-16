@@ -1,0 +1,25 @@
+name: Windows checks
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build launcher/Runtime -c Release
+      - run: dotnet build launcher/Patch -c Release
+      - run: dotnet build game/Ff8.Accessibility.Reloaded.csproj -c Release
+      - run: dotnet run --project tests -c Release
+      - run: cmake -S game/native -B build -G "Visual Studio 17 2022" -A Win32
+      - run: cmake --build build --config Release --target ff8-navigation-tests dinput8
+      - run: ./build/Release/ff8-navigation-tests.exe

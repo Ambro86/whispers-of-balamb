@@ -1,0 +1,46 @@
+#pragma once
+#include <cstdint>
+
+namespace ff8nav {
+// One short-lived direction request, never a queued series of moves. A stop
+// from the game thread stays latched until acknowledged by the worker.
+class WalkInput {
+    using Time = std::uint32_t;
+    static constexpr Time lifetime=180;
+    int scene=0, bits=0, result=1;
+    Time published=0;
+public:
+    bool active() const { return scene!=0; }
+    void cancel(int reason=0) {
+        if (active()) { scene=bits=0; result=reason; }
+    }
+    void check(int current,Time now) {
+        if (scene!=current || now-published>=lifetime) cancel(-2);
+    }
+    int drive(int current,int mask,Time now) {
+        if (!current && !mask) { *this={}; return 1; }
+        check(current,now);
+        if (result!=1) return result;
+        if ((current!=-2 && current<74) || mask<=0 || mask>15 ||
+            (mask&3)==3 || (mask&12)==12) {
+            cancel(-2);
+            return -2;
+        }
+        scene=current;
+        bits=mask;
+        published=now;
+        return 1;
+    }
+    void apply(std::uint8_t* keys,int current,Time now) {
+        check(current,now);
+        if (!active()) return;
+        // FFVIII has just rebuilt the logical DirectInput buffer. Leave all
+        // physical input intact, including remapped directions and actions.
+        constexpr int arrows[]={0xc8,0xd0,0xcb,0xcd};
+        for (int key : arrows)
+            if (keys[key]&0x80) { cancel(); return; }
+        for (int i=0;i<4;++i)
+            if (bits&(1<<i)) keys[arrows[i]]=0x80;
+    }
+};
+}

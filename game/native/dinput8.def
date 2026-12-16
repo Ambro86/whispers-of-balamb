@@ -1,0 +1,9 @@
+LIBRARY dinput8
+EXPORTS
+    DirectInput8Create=_ff8_DirectInput8Create@20 @1
+    DllCanUnloadNow=_ff8_DllCanUnloadNow@0 @2 PRIVATE
+    DllGetClassObject=_ff8_DllGetClassObject@12 @3 PRIVATE
+    DllRegisterServer=_ff8_DllRegisterServer@0 @4 PRIVATE
+    DllUnregisterServer=_ff8_DllUnregisterServer@0 @5 PRIVATE
+    GetdfDIJoystick=_ff8_GetdfDIJoystick@0 @6
+
