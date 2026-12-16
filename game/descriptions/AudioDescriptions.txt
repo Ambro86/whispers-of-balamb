@@ -4,7 +4,7 @@ Controller navigation
 
 Hold LT (L2) while exploring a field or the world map. Prism reads the current category and selection. Use D-pad Left and Right to change categories, and Up and Down to browse targets. Hold a direction to repeat. The categories are All targets, Exits, People, Objects and Story.
 
-From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next visible exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. Some scenes and routes have no confirmed target in view.
+From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. Nearby sounds stay local. Some scenes and routes have no confirmed target.
 
 People uses names and descriptive roles. When several people have the same role, left and right refer to their positions on the screen.
 

@@ -13,15 +13,15 @@ public sealed class Mod : IModV1, IModV2
     private volatile bool enabled = true;
     private Thread worker;
 
-    public void Start(IModLoaderV1 loader) => StartWorker();
-    public void StartEx(IModLoaderV1 loader, IModConfigV1 config) => StartWorker();
+    public void Start(IModLoaderV1 loader) => StartWorker(null);
+    public void StartEx(IModLoaderV1 loader, IModConfigV1 config) => StartWorker(config?.ModVersion);
 
-    private void StartWorker()
+    private void StartWorker(string version)
     {
         if (worker != null || !string.Equals(Path.GetFileName(Environment.ProcessPath), "FFVIII.exe",
                 StringComparison.OrdinalIgnoreCase)) return;
 
-        Log("Reloaded II started FFVIII Field Accessibility.");
+        Log("Reloaded II started FFVIII Field Accessibility. Mod version " + (version ?? "unavailable") + ".");
         worker = new Thread(() => GameNavigation.Run(Directory, Log, () => enabled, stop.Token))
         {
             Name = "FFVIII field navigation",

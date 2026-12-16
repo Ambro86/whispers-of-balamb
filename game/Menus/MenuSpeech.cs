@@ -80,6 +80,7 @@ internal sealed class MenuSpeech
     private const uint MissileRatioScroll = 0x01ce47c0;
     private const uint TombMarkerScrollX = 0x01ce47ac;
     private const uint TombMarkerScrollY = 0x01ce47ae;
+    private const uint GardenDirectoryMode = 0x01cfeb6a;
     private const uint GardenDirectorySelection = 0x01cfedb8;
     private const ushort GardenDirectoryField = 177;
     private const ushort StudyPanelHome = 235, StudyPanelFestival = 236;
@@ -457,10 +458,11 @@ internal sealed class MenuSpeech
         {
             MenuFocus? prior = renderedMenu ? spokenMenu : spoken;
             string heading = Heading(focus.Value.Owner);
+            if (focus.Value.Owner.Update == JunctionUpdate && focus.Value.Text == "Junction") heading = null;
             if (prior is MenuFocus previous && heading == Heading(previous.Owner)) heading = null;
             string message = heading == null ? focus.Value.Text : heading + ". " + focus.Value.Text;
             if (focus.Value.Context is string prompt && prior?.Context != prompt)
-                message = focus.Value.Owner.Update == TripleTriadSpeech.UpdateRoutine ||
+                message = focus.Value.Owner.Update is TripleTriadSpeech.UpdateRoutine or JunctionUpdate ||
                     focus.Value.Owner.Update == ItemMenuUpdate && focus.Value.Owner.State is 0xe or 0x10
                     ? message + ". " + prompt : prompt + " " + message;
             if (focus.Value.Owner is { Update: ItemMenuUpdate, State: 5 } &&
@@ -1579,6 +1581,11 @@ internal sealed class MenuSpeech
         _ => null
     };
 
+    // Field 177 runs either the guided tour or the interactive directory.
+    // Both disable movement. The tour tests script byte 434, bit 5, and
+    // leaves the cursor index at zero between every pair of speech windows.
+    internal static bool DirectoryInteractive(byte mode) => (mode & 0x20) == 0;
+
     private MenuFocus? ReadGardenDirectory()
     {
         // The directory labels are part of the field background. The field
@@ -1587,8 +1594,10 @@ internal sealed class MenuSpeech
             !memory.Word(EngineMode, out ushort mode) || mode != 1 ||
             !memory.Dword(FieldFlow, out uint flow) || flow != 4 ||
             !memory.Byte(FieldControlOff, out byte control) || control != 1 ||
+            !memory.Byte(GardenDirectoryMode, out byte modeFlags) || !DirectoryInteractive(modeFlags) ||
             !memory.Byte(GardenDirectorySelection, out byte selected) || selected >= GardenDirectoryLabels.Length ||
             !memory.Byte(FieldTransition, out byte transition) || transition != 0 ||
+            !memory.Byte(GardenDirectoryMode, out byte currentFlags) || currentFlags != modeFlags ||
             !memory.Word(CurrentField, out field) || field != GardenDirectoryField ||
             !TryReadLoop(out uint loop) || loop != FieldLoop)
             return null;

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Ff8.Accessibility.Navigation;
+using Ff8.Accessibility.Menus;
 
 internal static class StoryChecks
 {
@@ -35,20 +36,15 @@ internal static class StoryChecks
         check(StoryNavigation.Targets(room).Single() == hall, "Classroom changes to the hallway without reloading");
         room.StoryProgress = -1;
         check(StoryNavigation.Targets(room).Count == 0, "Unreadable story state cannot reuse the last goal");
-        check(StoryNavigation.Targets(Scene(232, 14, hall, desk, student)).Count == 0, "No invented or offscreen story target");
+        check(StoryNavigation.Targets(Scene(232, 14, hall, desk, student)).Count == 0, "No invented story target");
         var aisle = Target(500, "Aisle to the front of the classroom", CueKind.Exit, 155);
         aisle.StoryOnly = true;
         room = Scene(232, 14, desk, aisle);
-        check(StoryNavigation.AnnouncedPath(232, 14, -1, 155) &&
-            !StoryNavigation.AnnouncedPath(232, 14, -1, 173) &&
-            !StoryNavigation.AnnouncedPath(232, 14, 139, -1) &&
-            StoryNavigation.Targets(room).Single() == aisle &&
+        check(StoryNavigation.Targets(room).Single() == aisle &&
             GameNavigation.Browse(room, 0).Single() == desk, "Use only the forward classroom aisle from Squall's desk");
-        check(StoryNavigation.AnnouncedPath(232, 16, 139, -1) &&
-            StoryNavigation.AnnouncedPath(139, 17, 137, -1) &&
-            !StoryNavigation.AnnouncedPath(139, 17, 143, -1) &&
-            !StoryNavigation.AnnouncedPath(139, 135, 137, -1),
-            "Scroll toward the assigned gate without exposing unrelated destinations");
+        var corridor = Scene(139, 17, Door(300, 143), Door(301, 137));
+        check(StoryNavigation.Targets(corridor).Single().Destination == 137 &&
+            GameNavigation.Browse(corridor, 1).Count == 2, "Scrolling does not merge side exits into Story");
         var hidden = Target(106, "Quistis", CueKind.Person, 89);
         hidden.StoryOnly = true;
         room = Scene(232, 14, hidden);
@@ -88,6 +84,43 @@ internal static class StoryChecks
         check(StoryNavigation.Targets(room).Single().Destination == 134, "Forward path across an intermediate room");
         room.StoryProgress = 30;
         check(StoryNavigation.Targets(room).Single().Destination == 132, "Return path reverses on the same map");
+        var onward = Door(300, 132, 1100);
+        var returning = Door(301, 129, -1100);
+        var remote = Target(111, "Person", CueKind.Person, x: 900);
+        var draw = Target(200, "Draw point", CueKind.Object, x: 600);
+        var cavern = Scene(131, 22, onward, returning, remote, draw);
+        cavern.Camera = new FieldCamera(data, 160, 112);
+        check(!cavern.CanPlayProximity(onward) && !cavern.CanPlayProximity(remote) &&
+            !cavern.CanPlayProximity(draw) && GameNavigation.Browse(cavern, 0).Count == 4 &&
+            GameNavigation.Browse(cavern, 1).Count == 2 && GameNavigation.Browse(cavern, 2).Single() == remote &&
+            GameNavigation.Browse(cavern, 3).Single() == draw && GameNavigation.Browse(cavern, 4).Single() == onward,
+            "Fire Cavern first room keeps both exits and quiet offscreen targets");
+        cavern.Camera = new FieldCamera(data, -950, 112);
+        check(cavern.CanPlayProximity(onward) && !cavern.CanPlayProximity(returning) &&
+            StoryNavigation.Targets(cavern, 300).Single() == onward, "Scrolling changes cues without losing the selected path");
+        cavern.Targets.Remove(onward);
+        check(StoryNavigation.Targets(cavern, 300).Count == 0, "A deactivated exit cannot be kept alive by selection");
+        cavern.StoryProgress = 30;
+        check(StoryNavigation.Targets(cavern).Single() == returning && FieldReader.GardenLine(136, 53).Item1 == "World map",
+            "Return route leads outside after the exam");
+        check(!MenuSpeech.DirectoryInteractive(0x30) && !MenuSpeech.DirectoryInteractive(0x20) &&
+            MenuSpeech.DirectoryInteractive(0x10) && MenuSpeech.DirectoryInteractive(0), "Directory tour never reads a dormant selection");
+        MenuFocus? Tab(uint state, int x, string help) => PartyMenuDetails.JunctionCommand(
+            new MenuOwner(0x4a22c0, 1, 0x4da9b0, state), new MenuCursor(x, 13), help, "Quistis");
+        check(Tab(3, 50, "Junctioning") is { Text: "Junction", Context: "Quistis" } &&
+            Tab(3, 105, "Removes all junctioned items")?.Text == "Off" &&
+            Tab(3, 171, "Sets ability")?.Text == "Ability" &&
+            Tab(3, 135, "Junctions magic automatically")?.Text == "Auto", "Four Junction commands and active character");
+        check(Tab(0x26, 141, "Junction GF")?.Text == "GF" && Tab(0x26, 167, "Junction Magic")?.Text == "Magic" &&
+            Tab(0xf, 116, "Remove all junctioned magic")?.Text == "Magic" &&
+            Tab(0xf, 149, "Remove all junctioned GF & magic")?.Text == "All" &&
+            Tab(3, 50, "Sets ability") == null && Tab(0x26, 141, "Junction Magic") == null,
+            "Active submenu hand must match its current help");
+        check(PartyMenuDetails.JunctionGuardian(new() { new(212, 63, 269, 1, "Shiva"), new(328, 63, 341, 1, "11"),
+            new(278, 63, 315, 1, "Attack"),
+            new(338, 76, 341, 1, "2"), new(209, 128, 245, 1, "Squall") },
+            new MenuFocus(default, 212, 63, "Shiva, 11")) == "Shiva, level 11, junctioned to Squall",
+            "GF levels are identified from the selected row");
         var garden = Target(700, "Balamb Garden", CueKind.Exit);
         var cave = Target(701, "Fire Cavern", CueKind.Exit);
         room = Scene(-2, 17, garden, cave);

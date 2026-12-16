@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.219 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
+Version 0.1.220 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.219/WhispersOfBalamb-v0.1.219-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.219) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.220/WhispersOfBalamb-v0.1.220-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.220) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -30,7 +30,9 @@ Press Escape for the System Menu, open Game Options and move to **Accessibility*
 
 ## Navigation
 
-From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next visible exit toward them. Use the same beacon or auto-walk controls below. Select again after crossing an exit. If the route is unclear or the target is out of view, Story may be empty. The other categories stay available.
+From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. Nearby sounds stay local. Story may be empty when no route is confirmed.
+
+In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
 
 **People** uses character names or roles. For example, the classroom includes Quistis and members of the Trepe fan club. Left and right for people sharing a role refer to their positions on screen.
 
@@ -47,6 +49,8 @@ With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left
 ## Beta coverage
 
 The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per installation until reset. More rooms, battles, routes and menu states need player testing.
+
+For controller reports, include your controller model, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version and the first controller navigation command.
 
 Please report the area, menu or battle, what you pressed and what you heard. Keep saves and personal information out of public reports.
 

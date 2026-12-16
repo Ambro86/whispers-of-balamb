@@ -37,7 +37,7 @@ internal sealed class GameNavigation
     private readonly bool[] keysDown = new bool[Keys.Length];
     private int field = -1, selected = -1, group;
     private int selectedStory = -1, selectedScript = -1;
-    private bool hasControl, guiding, routeBlocked;
+    private bool hasControl, guiding, routeBlocked, loggedPadOpen, loggedPadCommand;
     private bool announcedBell, announcedGalleryClock;
     private long beaconDue, galleryClockRetry;
     private int announcedChicobos;
@@ -286,6 +286,17 @@ internal sealed class GameNavigation
 
     private void Navigate(NavigationAction action, FieldSnapshot frame, MenuSpeech menus, bool controller)
     {
+        // A successful hook alone does not establish that an LT command was delivered.
+        if (controller && action == NavigationAction.Open && !loggedPadOpen)
+        {
+            loggedPadOpen = true;
+            log("Controller navigation opened with LT.");
+        }
+        else if (controller && action != NavigationAction.Open && !loggedPadCommand)
+        {
+            loggedPadCommand = true;
+            log("Controller navigation received its first command. " + action + ".");
+        }
         if (action == NavigationAction.Open)
         {
             var target = SelectedTarget(frame);
@@ -363,7 +374,8 @@ internal sealed class GameNavigation
             selected = -1;
             audio.Stop(BeaconVoice);
             if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
-            Speak(group == StoryGroup ? "No current story targets in view." : "No reachable targets in view.");
+            string scope = frame.Id == -2 ? "in view." : "in this room.";
+            Speak((group == StoryGroup ? "No current story targets " : "No reachable targets ") + scope);
             return;
         }
 
@@ -393,7 +405,7 @@ internal sealed class GameNavigation
     {
         var eligible = new HashSet<int>();
         double defaultRadius = frame.Terrain == null ? NearRadius : 768;
-        foreach (FieldTarget target in frame.Targets.Where(t => !t.StoryOnly)
+        foreach (FieldTarget target in frame.Targets.Where(frame.CanPlayProximity)
                      .OrderBy(item => frame.Player.Position.PlanarDistance(item.Location.Position)).Take(32))
         {
             FieldPoint point = target.Location.Position;

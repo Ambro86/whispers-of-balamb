@@ -10,26 +10,6 @@ internal static class StoryNavigation
     [ThreadStatic] private static Dictionary<int, int> distances;
     [ThreadStatic] private static int lastGoal;
 
-    // The instruction at the end of class identifies the front gate. These
-    // are ordinary connecting doorways on that route across scrolling rooms.
-    // The script still has to be active and the approach on connected floor.
-    internal static bool AnnouncedPath(int field, int stage, int destination, int script) =>
-        (field == 232 && stage is 14 or 16 or 17 or 19 && script is 155 or 164) ||
-        stage is >= 16 and < 21 && field switch
-        {
-            232 => destination == 139,
-            139 => destination == 137 || script == 112,
-            137 => script == 89,
-            172 => script is 100 or 108 or 116,
-            165 or 167 => destination == 163,
-            163 => script is 95 or 103,
-            162 => destination == 161,
-            161 => destination == 160,
-            160 => destination == 159,
-            159 => script == 81,
-            _ => false
-        };
-
     internal static string SceneCrossing(int field, int script, int stage) => (field, script, stage) switch
     {
         (139, 112, 16 or 17 or 19) => "Continue along the hallway",

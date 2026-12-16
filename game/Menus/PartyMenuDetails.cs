@@ -540,6 +540,44 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
     private static string FormatProgress(string value) => ReadFraction(value) is string fraction ?
         ", " + fraction + " AP" : "";
 
+    internal static MenuFocus? JunctionCommand(MenuOwner owner, MenuCursor hand, string help, string member)
+    {
+        if (hand.Y != 13) return null;
+        // In Remastered these tabs are graphics. The unpinned hand and the
+        // help line must agree. Pinned hands mark the parent menu.
+        string label = (owner.State, hand.X, help) switch
+        {
+            (3, 50, "Junctioning") => "Junction",
+            (3, 105, "Removes all junctioned items") => "Off",
+            (3, 135, "Junctions magic automatically") => "Auto",
+            (3, 171, "Sets ability") => "Ability",
+            (0x26, 141, "Junction GF") => "GF",
+            (0x26, 167, "Junction Magic") => "Magic",
+            (0xf, 116, "Remove all junctioned magic") => "Magic",
+            (0xf, 149, "Remove all junctioned GF & magic") => "All",
+            (0xb, 122, "Junction magic to up Str") => "Attack",
+            (0xb, 151, "Junction magic to up Mag") => "Magic",
+            (0xb, 184, "Junction magic to up HP") => "Defense",
+            _ => null
+        };
+        if (label == null) return null;
+        string context = owner.State == 0x26 || help == "Junctioning" ? null : help;
+        if (member.Length != 0 && owner.State == 3 && label == "Junction") context = member;
+        return new MenuFocus(owner, hand.X, hand.Y, label, context);
+    }
+
+    internal static string JunctionGuardian(List<MenuText> rows, MenuFocus gf)
+    {
+        // Commands behind the GF overlay share this baseline at x=278.
+        // Read only the name beginning at the selected row's actual anchor.
+        string name = ReadLine(rows.Where(row => row.X == gf.X), gf.Y, 212, 316);
+        string level = ReadLine(rows, gf.Y, 317, 360);
+        string label = name.Length != 0 && int.TryParse(level, out int number) && number is >= 1 and <= 100
+            ? $"{name}, level {number}" : gf.Text;
+        string character = ReadLine(rows, 128, 209, 360);
+        return character.Length == 0 ? label : label + ", junctioned to " + character;
+    }
+
     internal MenuFocus? ReadJunction(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors, byte absorbMask)
     {
         // The Junction menu opens this notice in slot zero without giving
@@ -560,19 +598,8 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         string help = ReadLine(rows, 38, 39, 350);
         if (cursors.Count == 1 && cursors[0].Y == 13)
         {
-            // The labels in the top Junction strip are graphics. Check the
-            // rendered hand and its matching help line before reading a preset.
-            MenuCursor top = cursors[0];
-            string label = (owner.State, top.X, help) switch
-            {
-                (3, 50, "Junctioning") => "Junction",
-                (3, 135, "Junctions magic automatically") => "Auto",
-                (0xb, 122, "Junction magic to up Str") => "Attack",
-                (0xb, 151, "Junction magic to up Mag") => "Magic",
-                (0xb, 184, "Junction magic to up HP") => "Defense",
-                _ => null
-            };
-            if (label != null) return new MenuFocus(owner, top.X, top.Y, label, help);
+            var command = JunctionCommand(owner, cursors[0], help, ReadLine(rows, 57, 79, 200));
+            if (command != null) return command;
         }
 
         if (cursors.Count == 1 && owner.State == 0x34 &&
@@ -644,8 +671,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         MenuFocus? focus = ReadHelpAndFocus(owner, rows, cursors, 38);
         if (owner.State == 0x29 && focus is MenuFocus { X: 212 } gf)
         {
-            string character = ReadLine(rows, 128, 209, 360);
-            if (character.Length > 0) gf = gf with { Text = gf.Text + ", junctioned to " + character };
+            gf = gf with { Text = JunctionGuardian(rows, gf) };
             if (HasGuardianForcePages())
             {
                 const string paging = "Use Left and Right to change Guardian Force pages.";
