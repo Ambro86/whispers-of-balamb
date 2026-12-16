@@ -23,8 +23,8 @@ internal sealed class GameNavigation
         NavigationAction.PreviousCategory, NavigationAction.NextCategory,
         NavigationAction.PreviousTarget, NavigationAction.NextTarget, NavigationAction.Toggle
     };
-    private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects" };
-    private static readonly CueKind[] GroupKinds = { CueKind.Beacon, CueKind.Exit, CueKind.Person, CueKind.Object };
+    private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story" };
+    private const int StoryGroup = 4;
 
     private readonly LauncherSpeech speech;
     private readonly FieldCueAudio audio;
@@ -36,6 +36,7 @@ internal sealed class GameNavigation
     private readonly HashSet<CueKind> logged = new();
     private readonly bool[] keysDown = new bool[Keys.Length];
     private int field = -1, selected = -1, group;
+    private int selectedStory = -1, selectedScript = -1;
     private bool hasControl, guiding, routeBlocked;
     private bool announcedBell, announcedGalleryClock;
     private long beaconDue, galleryClockRetry;
@@ -156,6 +157,11 @@ internal sealed class GameNavigation
             galleryClockRetry = 0;
             log("Field navigation active in " + frame.Name + " (" + frame.Id + ").");
         }
+        // A conversation or crossing can advance the objective a few frames
+        // before the engine changes rooms. Clear it without an erroneous
+        // "target unavailable" announcement over the start of the new scene.
+        if (group == StoryGroup && selected >= 0 && selectedStory != frame.StoryProgress)
+            ResetSelection();
         if (walking != null && (menus?.CanBrowseNavigation != true || !frame.OnFoot)) EndWalk();
         if (!hasControl)
         {
@@ -244,13 +250,46 @@ internal sealed class GameNavigation
         audio.Stop(BeaconVoice);
     }
 
+    private FieldTarget SelectedTarget(FieldSnapshot frame)
+    {
+        if (selected < 0) return null;
+        if (group == StoryGroup)
+            return selectedStory == frame.StoryProgress
+                ? StoryNavigation.Targets(frame, selected).Find(t => t.Id == selected && t.Script == selectedScript)
+                : null;
+        return frame.Targets.Find(t => t.Id == selected) ??
+            (frame.ContinuedBeacon?.Id == selected ? frame.ContinuedBeacon : null);
+    }
+
+    private void Select(FieldSnapshot frame, FieldTarget target)
+    {
+        selected = target.Id;
+        selectedStory = frame.StoryProgress;
+        selectedScript = target.Script;
+    }
+
+    internal static List<FieldTarget> Browse(FieldSnapshot frame, int category)
+    {
+        if (category == StoryGroup) return StoryNavigation.Targets(frame);
+        return frame.Targets.Where(target => !target.StoryOnly && category switch
+            {
+                0 => true,
+                1 => target.Kind == CueKind.Exit,
+                2 => target.Kind == CueKind.Person,
+                3 => target.Kind == CueKind.Object,
+                _ => false
+            })
+            .OrderBy(target => frame.Player.Position.Distance(target.Location.Position))
+            .ThenBy(target => target.Id)
+            .ToList();
+    }
+
     private void Navigate(NavigationAction action, FieldSnapshot frame, MenuSpeech menus, bool controller)
     {
         if (action == NavigationAction.Open)
         {
-            var target = frame.Targets.Find(item => item.Id == selected);
-            if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
-            Speak("Navigation. " + Groups[group] + ". " + (target != null ? target.Label + "." :
+            var target = SelectedTarget(frame);
+            Speak("Navigation. " + Groups[group] + ". " + (target != null ? frame.SpokenLabel(target) + "." :
                 "Left and right for categories, up and down for targets. A to guide. X to auto-walk. B to stop."));
             return;
         }
@@ -271,8 +310,7 @@ internal sealed class GameNavigation
                 Speak(!frame.OnFoot ? "Auto-walk is only available on foot." : "Auto-walk unavailable.");
                 return;
             }
-            var target = frame.Targets.Find(item => item.Id == selected);
-            if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
+            var target = SelectedTarget(frame);
             if (target == null)
             {
                 Speak(selected < 0 ? "Select a target first." : "Target unavailable.");
@@ -283,7 +321,7 @@ internal sealed class GameNavigation
             guiding = true;
             routeBlocked = false;
             steerDue = beaconDue = 0;
-            Speak("Auto-walk to " + target.Label + ".");
+            Speak("Auto-walk to " + frame.SpokenLabel(target) + ".");
             return;
         }
         if (action is NavigationAction.PreviousCategory or NavigationAction.NextCategory)
@@ -306,9 +344,10 @@ internal sealed class GameNavigation
             return;
         }
 
-        if (action == NavigationAction.Guide && selected >= 0 && !frame.Targets.Exists(t => t.Id == selected))
+        if (selected >= 0 && (action == NavigationAction.Guide || group == StoryGroup && action == NavigationAction.Toggle)
+            && (group == StoryGroup ? SelectedTarget(frame) == null : !frame.Targets.Exists(t => t.Id == selected)))
         {
-            if (guiding && frame.ContinuedBeacon?.Id == selected)
+            if (group != StoryGroup && guiding && frame.ContinuedBeacon?.Id == selected)
             {
                 Speak("Beacon on. " + frame.ContinuedBeacon.Label + ".");
                 return;
@@ -317,18 +356,14 @@ internal sealed class GameNavigation
             Speak("Target unavailable.");
             return;
         }
-        var visible = frame.Targets
-            .Where(target => group == 0 || target.Kind == GroupKinds[group])
-            .OrderBy(target => frame.Player.Position.Distance(target.Location.Position))
-            .ThenBy(target => target.Id)
-            .ToList();
+        var visible = Browse(frame, group);
         if (visible.Count == 0)
         {
             guiding = false;
             selected = -1;
             audio.Stop(BeaconVoice);
             if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
-            Speak("No reachable targets in view.");
+            Speak(group == StoryGroup ? "No current story targets in view." : "No reachable targets in view.");
             return;
         }
 
@@ -336,29 +371,29 @@ internal sealed class GameNavigation
         if (action is NavigationAction.Guide or NavigationAction.Toggle)
         {
             FieldTarget target = visible[Math.Max(0, current)];
-            selected = target.Id;
+            Select(frame, target);
             guiding = true;
             routeBlocked = false;
             beaconDue = 0;
-            Speak("Beacon on. " + target.Label + ".");
+            Speak("Beacon on. " + frame.SpokenLabel(target) + ".");
             return;
         }
 
         int direction = action == NavigationAction.PreviousTarget ? -1 : 1;
         int next = current < 0 ? 0 : (current + direction + visible.Count) % visible.Count;
         if (controller) guiding = false;
-        selected = visible[next].Id;
+        Select(frame, visible[next]);
         routeBlocked = false;
         beaconDue = 0;
         audio.Stop(BeaconVoice);
-        Speak(visible[next].Label + ".");
+        Speak(frame.SpokenLabel(visible[next]) + ".");
     }
 
     private void UpdateProximity(FieldSnapshot frame, long now)
     {
         var eligible = new HashSet<int>();
         double defaultRadius = frame.Terrain == null ? NearRadius : 768;
-        foreach (FieldTarget target in frame.Targets
+        foreach (FieldTarget target in frame.Targets.Where(t => !t.StoryOnly)
                      .OrderBy(item => frame.Player.Position.PlanarDistance(item.Location.Position)).Take(32))
         {
             FieldPoint point = target.Location.Position;
@@ -405,8 +440,7 @@ internal sealed class GameNavigation
 
     private void UpdateBeacon(FieldSnapshot frame, long now)
     {
-        FieldTarget target = frame.Targets.Find(item => item.Id == selected);
-        if (target == null && frame.ContinuedBeacon?.Id == selected) target = frame.ContinuedBeacon;
+        FieldTarget target = SelectedTarget(frame);
         if (target == null)
         {
             EndWalk();
@@ -458,7 +492,7 @@ internal sealed class GameNavigation
             EndWalk();
             guiding = false;
             audio.Stop(BeaconVoice);
-            Speak("Reached " + target.Label.ToLowerInvariant() + ".");
+            Speak("Reached " + frame.SpokenLabel(target) + ".");
             return;
         }
 

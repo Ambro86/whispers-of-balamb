@@ -7,5 +7,6 @@ void Check(bool passed, string description)
     count++;
 }
 AutoWalkChecks.Run(Check);
+StoryChecks.Run(Check);
 BattlePartyChecks.Run(Check);
 Console.WriteLine($"{count} checks passed.");

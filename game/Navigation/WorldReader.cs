@@ -375,6 +375,7 @@ internal sealed class WorldReader
         frame = new FieldSnapshot
         {
             Id = -2,
+            StoryProgress = memory.Word(WorldStory, out ushort currentStory) && story == currentStory ? story : -1,
             OnFoot = onFoot,
             Name = "world map",
             Player = new MeshLocation(ground, -1),

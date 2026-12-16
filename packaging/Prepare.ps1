@@ -70,8 +70,15 @@ foreach ($entry in $inventory.PSObject.Properties) {
     if ($key.StartsWith('Build\') -or !(Test-Path -LiteralPath $target)) { continue }
     $old = Digest $target
     if ($old -eq $entry.Value -or ($old -and $prior[$key] -eq $old)) { continue }
-    # These are the three dated development files allowed on the original
-    # tester installation. Other unowned differences must be resolved first.
+    # A development installation can predate manager receipts. Only allow
+    # exact previous build hashes at their original destinations.
+    $beta218 = @{
+        'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = 'E89E3193EF55A3EF24D78C16B0978CA0ED50AC6F16AD971DB83815D21FC706B5'
+        'Reloaded-II\Mods\ff8.accessibility.field\AudioDescriptions.txt' = '709E933E7410FD1AFDCDEA464422158ED9EEDC07D222AE5F14A946E13770BAFE'
+        'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = 'E444119841898B6D6AD779A7966B40A4534E7C44F46BA902E14E06A2D5653930'
+        'WhispersOfBalamb\README.md' = '2EF8C50CAB8B771F6D35741805BC22E0A31E1B5E981FB00D9696E94318745C64'
+    }
+    if ($old -and $beta218[$key] -eq $old) { continue }
     $legacy = @{
         'Ff8.Launcher.Accessibility.dll' = '5F62971430EA7C6662566E2CED237D39A3D033B2111AC4E400BC01017E5944E4'
         'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = 'CD3F6D0089F6807FECB657EDF140144EC37CB1BB48517FA5332A22E622BC7C1C'

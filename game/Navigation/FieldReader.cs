@@ -17,6 +17,9 @@ internal sealed class FieldTarget
     internal readonly bool StopAtInteractionRange;
     internal readonly double ProximityRadius;
     internal readonly FieldPoint? GateA, GateB;
+    internal int Script = -1;
+    internal int Destination = -1;
+    internal bool StoryOnly;
 
     internal FieldTarget(int id, string label, CueKind kind, MeshLocation location, double interactionDistance,
         FieldPoint? approach = null, FieldPoint[] waypoints = null, bool stopAtInteractionRange = false,
@@ -47,6 +50,8 @@ internal sealed class FieldSnapshot
     internal HashSet<int> Reachable;
     internal List<FieldObstacle> Obstacles;
     internal List<FieldTarget> Targets;
+    internal int StoryProgress = -1;
+    internal FieldCamera Camera;
     internal FieldTarget ContinuedBeacon;
     internal WorldTerrain Terrain;
     internal int WorldYaw;
@@ -54,6 +59,32 @@ internal sealed class FieldSnapshot
     internal bool BellInReach;
     internal bool GalleryClockVisible;
     internal int ChicobosInView;
+
+    // Disambiguate repeated roles only when they are spoken. Projection uses
+    // the same snapshot as visibility, never the order of the actor slots.
+    internal string SpokenLabel(FieldTarget target)
+    {
+        if (target.Kind != CueKind.Person ||
+            !Camera.TryProject(target.Location.Position, out double x, out double y)) return target.Label;
+        int left = 0, right = 0, above = 0, below = 0;
+        foreach (var other in Targets)
+        {
+            if (other == target || other.Kind != CueKind.Person ||
+                !string.Equals(target.Label, other.Label, StringComparison.OrdinalIgnoreCase) ||
+                !Camera.TryProject(other.Location.Position, out double ox, out double oy)) continue;
+            if (ox < x - 1) ++left;
+            if (ox > x + 1) ++right;
+            if (oy < y - 1) ++above;
+            if (oy > y + 1) ++below;
+        }
+        if (left + right + above + below == 0 && target.Label != "Person") return target.Label;
+        string horizontal = x < 107 ? "left" : x > 213 ? "right" : "center";
+        string vertical = y < 75 ? "upper" : y > 149 ? "lower" : "middle";
+        return target.Label + ", " + (left + right > 0 && left + right >= above + below
+            ? left == 0 ? "leftmost" : right == 0 ? "rightmost" : "from the left, " + (left + 1)
+            : above + below > 0 ? above == 0 ? "topmost" : below == 0 ? "bottommost" : "from the top, " + (above + 1)
+            : vertical + " " + horizontal);
+    }
 
     internal double Azimuth(FieldPoint point)
     {
@@ -226,12 +257,17 @@ internal sealed class FieldReader
         var reachable = currentMesh.Connected(player.Triangle, locks);
         var targets = new List<FieldTarget>();
         var obstacles = new List<FieldObstacle>();
-        AddPeople(field, playerIndex, count, player, view, locks, reachable, targets, obstacles);
+        bool haveProgress = memory.Word(StoryProgress, out ushort progress);
+        int stage = haveProgress ? progress : -1;
+        AddPeople(field, playerIndex, count, player, view, locks, reachable, targets, obstacles, stage);
+        foreach (FieldTarget actor in targets)
+            if (actor.Id >= 100 && actor.Id < 100 + count)
+                actor.Script = Word(actors, (actor.Id - 100) * ActorSize + 0x178);
         AddMarkers(field, view, locks, reachable, targets);
         if (memory.Byte(MapJumpOff, out byte stopped) && stopped == 0)
-            AddExits(field, count, player, view, locks, reachable, obstacles, targets);
+            AddExits(field, count, player, view, locks, reachable, obstacles, targets, stage);
         AddScriptedTargets(field, count, player.Position, view, locks, reachable, targets);
-        AddScriptedLines(field, count, player, view, locks, reachable, obstacles, targets);
+        AddScriptedLines(field, count, player, view, locks, reachable, obstacles, targets, stage);
         bool bellInReach = field == BellTower && ReadBellInReach(actorAddress, count, player.Position, view, targets);
         int chicobosInView = CountVisibleChicobos(field, count, view);
 
@@ -250,6 +286,9 @@ internal sealed class FieldReader
         frame = new FieldSnapshot
         {
             Id = field,
+            Camera = view,
+            StoryProgress = haveProgress && memory.Word(StoryProgress, out ushort current) && current == progress
+                ? progress : -1,
             Name = Encoding.ASCII.GetString(inf, 0, end < 0 ? 9 : end),
             Player = player,
             Mesh = currentMesh,
@@ -412,10 +451,9 @@ internal sealed class FieldReader
             BitConverter.ToInt32(actors, offset + 0x194) / 4096.0, BitConverter.ToInt32(actors, offset + 0x198) / 4096.0);
 
     private void AddPeople(ushort field, int playerIndex, int count, MeshLocation player, FieldCamera view,
-        byte[] locks, ISet<int> reachable, List<FieldTarget> targets, List<FieldObstacle> obstacles)
+        byte[] locks, ISet<int> reachable, List<FieldTarget> targets, List<FieldObstacle> obstacles, int stage)
     {
         int playerRadius = Word(actors, playerIndex * ActorSize + 0x1F6);
-        int visiblePeople = 0;
         for (int index = 0; index < count; index++)
         {
             int offset = index * ActorSize;
@@ -465,7 +503,19 @@ internal sealed class FieldReader
                 continue;
             }
 
-            if (!view.Contains(point.Position)) continue;
+            if (!view.Contains(point.Position))
+            {
+                // Class just ended. Quistis was on camera and called Squall
+                // over, but the camera pans back to his desk before control
+                // returns. Keep only that announced conversation in Story.
+                int reach = playerRadius + Word(actors, offset + 0x1F8);
+                if ((field, stage, model, entity) == (232, 14, 10, 89) &&
+                    (actors[offset + 0x160] & 4) == 0 && actors[offset + 0x24B] == 0 &&
+                    reach is > 0 and <= 1024 && reachable.Contains(triangle))
+                    targets.Add(new FieldTarget(id, "Quistis", CueKind.Person, point, reach * 0.82)
+                        { StoryOnly = true });
+                continue;
+            }
             if ((field, model, entity) is (595, 7, 48) or (568, 6, 54))
             {
                 AddCastleSparkle(index);
@@ -1127,7 +1177,7 @@ internal sealed class FieldReader
                     (920, 9) => "Galbadian Soldier",
                     (920, 10) => "Man by Timber Maniacs",
                     (902 or 930 or 931 or 932, 3) or (903, 1) => "Rinoa",
-                    _ => "Person " + ++visiblePeople
+                    _ => FieldCast.Find(field, entity, model) ?? "Person"
                 });
                 targets.Add(new FieldTarget(id, label, CueKind.Person, point, interaction * 0.82));
             }
@@ -1661,7 +1711,7 @@ internal sealed class FieldReader
         lines != 0 && memory.Byte(lines + index * LineSize + 0x194, out byte active) && active == 1;
 
     private void AddExits(ushort field, int actorCount, MeshLocation player, FieldCamera view, byte[] locks, ISet<int> reachable,
-        List<FieldObstacle> obstacles, List<FieldTarget> targets)
+        List<FieldObstacle> obstacles, List<FieldTarget> targets, int stage)
     {
         int visibleExits = 0;
         for (int index = 0; index < 12; index++)
@@ -1692,7 +1742,9 @@ internal sealed class FieldReader
             // The upper skeleton path is visible up to the right edge, just before its native exit line.
             FieldPoint? visibleApproach = (field, index, destination) == (512, 1, 513)
                 ? new FieldPoint(2410, 3788, 1385) : null;
-            if (!TryExitApproach(a, b, player, view, locks, reachable, out var approach, visibleApproach)) continue;
+            bool storyOnly = !TryExitApproach(a, b, player, view, locks, reachable, out var approach, visibleApproach);
+            if (storyOnly && (!StoryNavigation.AnnouncedPath(field, stage, destination, -1) ||
+                !TryExitApproach(a, b, player, view, locks, reachable, out approach, announced: true))) continue;
 
             // These boundaries have several adjoining native lines for one exit.
             int shared = (field, destination) switch
@@ -1767,7 +1819,7 @@ internal sealed class FieldReader
             else if (field is 165 or 167 && approach.Position.Z <= 600)
                 waypoints = GardenHallStairWaypoints(player.Position, throughHall: true);
             var exit = new FieldTarget(shared == -1 ? 300 + index : shared, label, CueKind.Exit, approach, 6,
-                waypoints: waypoints, gateA: a, gateB: b);
+                waypoints: waypoints, gateA: a, gateB: b) { Destination = destination, StoryOnly = storyOnly };
             if (previous >= 0) targets[previous] = exit;
             else targets.Add(exit);
         }
@@ -1862,7 +1914,7 @@ internal sealed class FieldReader
         };
 
     private void AddScriptedLines(ushort field, int actorCount, MeshLocation player, FieldCamera view, byte[] locks,
-        ISet<int> reachable, List<FieldObstacle> obstacles, List<FieldTarget> targets)
+        ISet<int> reachable, List<FieldObstacle> obstacles, List<FieldTarget> targets, int stage)
     {
         if (!memory.Byte(LineCount, out byte count) || count == 0 || count > 64 ||
             !memory.Dword(LineArray, out uint lines) || lines == 0 ||
@@ -1907,6 +1959,10 @@ internal sealed class FieldReader
             var (label, kind) = DelingLine(field, entity, story, sewerState, glassAvailable);
             if (label == null)
                 (label, kind) = GardenLine(field, entity);
+            // Walking across these active lines starts the scene. They are not
+            // ordinary exits and should never add an ambient doorway sound.
+            string crossing = StoryNavigation.SceneCrossing(field, entity, stage);
+            if (crossing != null) (label, kind) = (crossing, CueKind.Exit);
             if ((field, entity) is (188, 70 or 78 or 86) or (166, 70 or 78) or (700, 52) or (502, 42) or (499, 135) or
                 (602, 81) or (514, 37) or (518, 60) or (544, 91) or (550, 45) or (553, 68) or
                 (491, 51) or (505, 54) or (537, 77) or (555, 73) or (687, 27) or (825, 27) or
@@ -2131,9 +2187,11 @@ internal sealed class FieldReader
                 (902 or 903 or 930 or 931 or 932, 0) => "Next train car",
                 _ => null
             };
+            int nextField = -1;
             if (label == null)
             {
                 if (!TryReadScriptedExit(field, entries, code, entity, out ushort destination)) continue;
+                nextField = destination;
                 label = ExitName(field, destination);
             }
             FieldPoint a = Position(lineState, 0x10), b = Position(lineState, 0x16);
@@ -2155,6 +2213,7 @@ internal sealed class FieldReader
                 _ => null
             };
             MeshLocation approach;
+            bool storyOnly = crossing != null;
             bool towerDescent = (field, entity) is (303, 52) or (304, 42);
             FieldPoint midpoint = FieldPoint.Between(a, b, 0.5);
             if (towerDescent && view.Contains(midpoint) &&
@@ -2179,7 +2238,12 @@ internal sealed class FieldReader
                     (866, 52) => new FieldPoint(-390, -330, 0),
                     _ => null
                 };
-                if (!TryExitApproach(a, b, player, view, locks, reachable, out approach, visibleApproach)) continue;
+                if (!TryExitApproach(a, b, player, view, locks, reachable, out approach, visibleApproach))
+                {
+                    if (!StoryNavigation.AnnouncedPath(field, stage, nextField, entity) ||
+                        !TryExitApproach(a, b, player, view, locks, reachable, out approach, announced: true)) continue;
+                    storyOnly = true;
+                }
             }
             // The character's collision radius leaves them in front of these wall-mounted objects.
             FieldPoint? stance = (field, entity) switch
@@ -2216,7 +2280,7 @@ internal sealed class FieldReader
             bool courtPath = (field, entity) is (883, 63 or 71);
             int id = courtPath ? 500 : 500 + (int)index;
             var target = new FieldTarget(id, label ?? "Exit " + ++visibleExits, kind, approach, distance,
-                waypoints: waypoints, gateA: a, gateB: b);
+                waypoints: waypoints, gateA: a, gateB: b) { Script = entity, Destination = nextField, StoryOnly = storyOnly };
             int previous = courtPath ? targets.FindIndex(item => item.Id == id) : -1;
             if (previous < 0) targets.Add(target);
             else if (player.Position.Distance(approach.Position) < player.Position.Distance(targets[previous].Location.Position))
@@ -2294,8 +2358,8 @@ internal sealed class FieldReader
         (228, 89) => ("North hallway", CueKind.Exit),
         (228, 97) => ("Dormitory", CueKind.Exit),
         (230, 71) => ("Library", CueKind.Exit),
-        (232, 155 or 164) => ("Back of the classroom", CueKind.Exit),
-        (232, 173 or 182) => ("Front of the classroom", CueKind.Exit),
+        (232, 155 or 164) => ("Aisle to the front of the classroom", CueKind.Exit),
+        (232, 173 or 182) => ("Back of the classroom", CueKind.Exit),
         (232, 209) => ("Study panel, face the desk and press Confirm", CueKind.Object),
         (232, 217) => ("Bulletin board, press Confirm", CueKind.Object),
         (245, 83) => ("Bed. Face the bed and press Confirm.", CueKind.Object),
@@ -2625,7 +2689,7 @@ internal sealed class FieldReader
     }
 
     private bool TryExitApproach(FieldPoint a, FieldPoint b, MeshLocation player, FieldCamera view, byte[] locks,
-        ISet<int> reachable, out MeshLocation approach, FieldPoint? visibleApproach = null)
+        ISet<int> reachable, out MeshLocation approach, FieldPoint? visibleApproach = null, bool announced = false)
     {
         bool approachVisible = visibleApproach is FieldPoint point && view.Contains(point) &&
             currentMesh.TryLocate(point, locks, reachable, out _);
@@ -2641,7 +2705,7 @@ internal sealed class FieldReader
 
         void FindApproach(FieldPoint point)
         {
-            if ((!approachVisible && !view.Contains(point)) ||
+            if ((!announced && !approachVisible && !view.Contains(point)) ||
                 !currentMesh.TryLocate(point, locks, reachable, out MeshLocation option, 96)) return;
             double candidate = player.Position.Distance(option.Position);
             if (candidate >= distance) return;
@@ -2796,6 +2860,19 @@ internal sealed class FieldReader
         (885 or 889, 888) => "Classroom corridor",
         (888, 889) => "Classroom console",
         (159, 160) => "Garden entrance",
+        (160, 159) => "Front gate",
+        (161, 160) => "Garden entrance",
+        (162, 161) => "Walkway to the front gate",
+        (165 or 167, 163) => "Reception",
+        (139 or 142, 137) => "Hallway to the elevator",
+        (139 or 142, 143) => "Balcony hallway",
+        (129, 131) => "Fire Cavern entrance",
+        (129, 136) => "Path outside the cavern",
+        (136, 129) => "Path to the Garden faculty",
+        (131, 129) => "Cavern exit",
+        (135, 130) => "Inner chamber",
+        (130, 135) => "Return path",
+        (>= 131 and <= 135, >= 131 and <= 135) => field < destination ? "Deeper into the cavern" : "Path back to the entrance",
         (161, 162) => "Reception approach",
         (162, 163) => "Reception",
         (163, 165 or 166 or 167) => "Garden Hall",

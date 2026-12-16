@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.218 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
+Version 0.1.219 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.218/WhispersOfBalamb-v0.1.218-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.218) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.219/WhispersOfBalamb-v0.1.219-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.219) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -29,6 +29,10 @@ Start your screen reader, then start the game normally from Steam. Use Tab and S
 Press Escape for the System Menu, open Game Options and move to **Accessibility** at the bottom. Use Confirm and Back as usual. Up and Down select an option. Left and Right change it. Adjust beacon and notification volumes, turn descriptions on or off, or reset room and enemy descriptions. Confirm a reset twice within 15 seconds.
 
 ## Navigation
+
+From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next visible exit toward them. Use the same beacon or auto-walk controls below. Select again after crossing an exit. If the route is unclear or the target is out of view, Story may be empty. The other categories stay available.
+
+**People** uses character names or roles. For example, the classroom includes Quistis and members of the Trepe fan club. Left and right for people sharing a role refer to their positions on screen.
 
 - **Home and End** change categories. **Page Up and Page Down** change targets.
 - **Delete** toggles a directional beacon. With the beacon alone you control movement.
