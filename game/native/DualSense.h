@@ -10,21 +10,30 @@ struct SonyInput {
     bool moving=false;
 };
 
+inline bool dualShock4(unsigned product) {
+    return product==0x05c4 || product==0x09cc || product==0x0ba0;
+}
+
 inline bool sonyDevice(unsigned vendor, unsigned product) {
-    return vendor==0x054c && (product==0x0ce6 || product==0x0df2);
+    return vendor==0x054c && (dualShock4(product) || product==0x0ce6 || product==0x0df2);
 }
 
 // Sony's USB, Bluetooth basic (including Windows padding) and enhanced
-// Bluetooth input layouts. The enhanced report includes a sequence byte.
-// Layout reference: SDL3 src/joystick/hidapi/SDL_hidapi_ps5.c
-inline bool decodeSony(const std::uint8_t* data, std::size_t size, SonyInput& state) {
-    if (!data || size < 10) return false;
+// Bluetooth input layouts. USB reports share ID 1 and length 64 but swap
+// the triggers and buttons. Select the layout from the device, never a guess.
+// References: SDL_hidapi_ps4.c, SDL_hidapi_ps5.c and Linux hid-playstation.c.
+inline bool decodeSony(const std::uint8_t* data, std::size_t size, SonyInput& state, unsigned product) {
+    if (!data || size < 10 || !sonyDevice(0x054c, product)) return false;
+    const bool ps4=dualShock4(product);
     const bool basic=data[0]==1 && (size==10 || size==78);
-    const bool enhanced=data[0]==0x31 && size==78;
-    if (!basic && !enhanced && !(data[0]==1 && size==64)) return false;
-    const auto* payload=data+(enhanced ? 2 : 1);
-    const auto* keys=payload+(basic ? 4 : 7);
-    const auto* triggers=payload+(basic ? 7 : 4);
+    const bool enhanced=data[0]==(ps4 ? 0x11 : 0x31) && size==78;
+    const bool usb=data[0]==1 && size==64;
+    if (!basic && !enhanced && !usb) return false;
+    if (product==0x0ba0 && (!usb || (data[31]&4))) return false; // empty Sony adapter
+    const auto* payload=data+(enhanced ? (ps4 ? 3 : 2) : 1);
+    const bool buttonsFirst=ps4 || basic;
+    const auto* keys=payload+(buttonsFirst ? 4 : 7);
+    const auto* triggers=payload+(buttonsFirst ? 7 : 4);
     static constexpr unsigned hats[]={1,9,8,10,2,6,4,5,0};
     const unsigned hat=keys[0]&15;
     if (hat>8) return false;
@@ -35,7 +44,7 @@ inline bool decodeSony(const std::uint8_t* data, std::size_t size, SonyInput& st
     if (keys[0]&0x80) b|=0x8000;
     // Preserve both stick clicks, shoulders, menu, Create, PS and touchpad
     // as native chords. The high bits of basic byte 3 are a counter.
-    if ((keys[1]&0xf3) || (keys[2]&(basic ? 3 : 7))) b|=0x10;
+    if ((keys[1]&0xf3) || (keys[2]&(buttonsFirst ? 3 : 7))) b|=0x10;
     state.buttons=static_cast<std::uint16_t>(b);
     state.left=triggers[0];
     state.right=triggers[1];

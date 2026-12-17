@@ -141,10 +141,83 @@ internal static class StoryChecks
         room.Targets.Add(cave);
         room.StoryProgress = 30;
         check(StoryNavigation.Targets(room).Single() == garden, "World goal changes after the test");
+        room.StoryProgress = 33;
+        check(StoryNavigation.Targets(room).Single() == garden, "Leaving Garden before changing still points back to Garden");
+        room.StoryProgress = 30;
         room.Targets.Clear();
         room.ContinuedBeacon = garden;
         check(StoryNavigation.Targets(room).Count == 0 && StoryNavigation.Targets(room, 700).Single() == garden &&
             StoryNavigation.Targets(room, 701).Count == 0, "A continued world beacon is private to its selection");
+        foreach (int from in new[] {159,160,161,162,163})
+        {
+            int to = from == 163 ? 165 : from + 1;
+            var inward = Door(300, to, 6500);
+            var back = Door(301, from == 159 ? 220 : from - 1, 30);
+            check(GameNavigation.Browse(Scene(from, 33, back, inward), 4).Single() == inward &&
+                StoryNavigation.Targets(Scene(from, 33, back)).Count == 0,
+                "After Quistis, walk through Garden entrance " + from + " without a shortcut through the parking lot");
+        }
+        var dorm = Target(400, "Dormitory entrance", CueKind.Exit);
+        var leaveDorm = Target(400, "Dormitory exit", CueKind.Exit);
+        var northHall = Target(500, "North hallway", CueKind.Exit, 89);
+        var dormHall = Target(503, "Dormitory corridor", CueKind.Exit, 124);
+        check(StoryNavigation.Targets(Scene(165, 33, Door(300, 163), Door(304,170))).Single().Destination == 170 &&
+            StoryNavigation.Targets(Scene(170, 33, Door(300,174), Door(301,165))).Single().Destination == 174 &&
+            StoryNavigation.Targets(Scene(174, 33, Door(300,168), dormHall)).Single() == dormHall &&
+            StoryNavigation.Targets(Scene(228, 33, Door(300,174), dorm)).Single() == dorm &&
+            StoryNavigation.Targets(Scene(237, 33, Door(300,238), Door(301,240), leaveDorm)).Single().Destination == 240,
+            "Walk through Garden Hall to the scripted dorm entrance and Squall's room");
+        check(StoryNavigation.Targets(Scene(237,34, Door(301,240), leaveDorm)).Single() == leaveDorm &&
+            StoryNavigation.Targets(Scene(228,34, dorm, northHall, Door(300,174,400))).Single() == northHall &&
+            StoryNavigation.Targets(Scene(228,34, dorm)).Count == 0,
+            "After changing into uniform, follow only the active return route to the lobby");
+        var zones = new ZoneCues();
+        FieldPoint origin = new(0,0,0);
+        check(!zones.Arrive(-1,159,0) && zones.TryApproach(100,origin) && !zones.TryApproach(101,origin) &&
+            zones.Arrive(159,160,165) && !zones.Arrive(160,160,200),
+            "Doorway and arrival are independent, with no echo on resume or first load");
+        zones.SetLanding(origin);
+        check(!zones.TryApproach(210,new FieldPoint(20,0,0)) && zones.TryApproach(550,new FieldPoint(1550,0,0)) &&
+            zones.Arrive(160,159,1100) && zones.Arrive(159,-2,1200) && zones.Arrive(-2,159,1500),
+            "Suppress overlapping return segments while allowing other exits and quick area changes");
+        var behind = Door(301, 159, 120);
+        check(cavern.CanPlayProximity(behind) && !cavern.CanPlayProximity(returning) && !cavern.CanPlayProximity(along),
+            "A nearby off-camera doorway can sound, with distant and Story-only cues excluded");
+        var pressed = new System.Collections.Generic.HashSet<int>();
+        var keyboard = new NavigationKeys(pressed.Contains);
+        long time = 100;
+        bool Tap(int key, NavigationAction expected)
+        {
+            keyboard.Sample(159,time++);
+            pressed.Add(key);
+            keyboard.Sample(159,time+=5);
+            keyboard.Sample(159,time+=5);
+            pressed.Clear();
+            keyboard.Sample(159,time+=5);
+            return keyboard.Take(out var value) && value == expected && !keyboard.Take(out _);
+        }
+        check(Tap(0x24,NavigationAction.PreviousCategory) && Tap(0x23,NavigationAction.NextCategory) &&
+            Tap(0x21,NavigationAction.PreviousTarget) && Tap(0x22,NavigationAction.NextTarget),
+            "Retain taps shorter than one field poll without repeating held commands");
+        check(Tap(0x67,NavigationAction.PreviousCategory) && Tap(0x61,NavigationAction.NextCategory) &&
+            Tap(0x69,NavigationAction.PreviousTarget) && Tap(0x63,NavigationAction.NextTarget),
+            "Num Lock keypad navigation follows Home, End, Page Up and Page Down");
+        pressed.Add(0x24);
+        keyboard.Sample(159,time+=5);
+        keyboard.Sample(160,time+=5);
+        keyboard.Reset();
+        keyboard.Sample(160,time+=5);
+        check(!keyboard.Take(out _), "Drop keyboard edges and held keys on a room or focus change");
+        pressed.Clear();
+        pressed.Add(0x10);
+        check(Tap(0x2e, NavigationAction.AutoWalk) && Tap(0x2e, NavigationAction.Toggle),
+            "Preserve Shift Delete and Delete while retaining keyboard taps");
+        pressed.Add(0x11);
+        pressed.Add(0x21);
+        keyboard.Sample(159,time+=5);
+        pressed.Remove(0x11);
+        keyboard.Sample(159,time+=5);
+        check(!keyboard.Take(out _), "Modifier shortcuts stay out of navigation even when released first");
         check(StoryNavigation.Targets(Scene(240, 33, Target(400, "Bed", CueKind.Object))).Count == 1 &&
             StoryNavigation.Targets(Scene(240, 34, Door(300, 237))).Count == 1, "Change clothes and return to the lobby");
         check(StoryNavigation.Targets(Scene(805, 434, Target(425, "Central platform", CueKind.Object))).Count == 1 &&

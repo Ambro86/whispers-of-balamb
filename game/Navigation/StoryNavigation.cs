@@ -74,7 +74,7 @@ internal static class StoryNavigation
     private static string WorldGoal(int story) => story switch
     {
         >= 16 and < 28 => "Fire Cavern",
-        30 or 135 or 482 or 483 => "Balamb Garden",
+        30 or 33 or 34 or 135 or 482 or 483 => "Balamb Garden",
         38 or 40 or 205 or 750 => "Balamb",
         290 => "Yaulny Canyon forest",
         315 => "Galbadia Garden",
@@ -232,6 +232,18 @@ internal static class StoryNavigation
         (159, >= 16 and < 28) or (136, 30) or (106, 135) or (159, 205) => t.Label == "World map",
         (129, >= 16 and < 21) => false,
         (159, 30) => t.Destination == 160,
+        // After Quistis leaves, the shortest static route to the dorms
+        // doubles back through the vehicle-only parking lot at the gate.
+        // Walk through reception instead, using only live, reachable exits.
+        (>= 159 and <= 162, 33 or 34) => t.Destination == f + 1,
+        (163, 33 or 34) => t.Destination is 165 or 167 || t.Script == 87,
+        (165 or 167, 33) => t.Destination is 168 or 170 or 171,
+        (174, 33) => t.Script == 124 || t.Destination is 228 or 231 || t.Label == "Dormitory corridor",
+        (228 or 231, 33) => t.Label is "Dormitory entrance" or "Dormitory" || t.Destination is 237 or 243,
+        (237 or 243, 34) => t.Label == "Dormitory exit" || t.Destination is 228 or 231,
+        // In uniform, the north hall script takes over from the ordinary
+        // return gateway and leads directly to the first-floor assembly.
+        (228 or 231, 34) => t.Script is 89 or 55 || t.Destination is 174 or 175,
         (123, 40) => t.Label == "Board the vessel",
         (120, 40) => t.Label == "Pier",
         (104, 205) => t.Label == "Train door",

@@ -41,20 +41,28 @@ int main() {
         CHECK(!p.controlScene(901) && p.filter(0,right,255,0,true,902)==right);
     }
     CHECK(sonyDevice(0x054c,0x0ce6) && sonyDevice(0x054c,0x0df2));
-    CHECK(!sonyDevice(0x054c,0x05c4) && !sonyDevice(0x045e,0x0ce6));
+    CHECK(sonyDevice(0x054c,0x05c4) && sonyDevice(0x054c,0x09cc) && sonyDevice(0x054c,0x0ba0));
+    CHECK(!sonyDevice(0x045e,0x0ce6) && !sonyDevice(0x054c,0x0268) && !sonyDevice(0x1234,0x05c4));
     SonyInput input{};
     std::uint8_t packet[78]{};
-    CHECK(!decodeSony(nullptr,78,input) && !decodeSony(packet,78,input));
-    for (int mode : {0,1,2,3}) {
+    CHECK(!decodeSony(nullptr,78,input,0x0ce6) && !decodeSony(packet,78,input,0x05c4));
+    packet[0]=1;
+    packet[31]=4;
+    CHECK(!decodeSony(packet,64,input,0x0ba0));
+    for (unsigned product : {0x05c4,0x09cc,0x0ba0,0x0ce6,0x0df2}) for (int mode : {0,1,2,3}) {
+        if (product==0x0ba0 && mode!=0) continue;
+        const bool ps4=product!=0x0ce6 && product!=0x0df2;
         const unsigned size=mode==0 ? 64 : mode==1 ? 10 : 78;
-        const int base=mode==3 ? 2 : 1;
-        const bool basic=mode==1 || mode==2;
+        const int base=mode==3 ? (ps4 ? 3 : 2) : 1;
+        const bool basic=ps4 || mode==1 || mode==2;
         const int hat=base+(basic ? 4 : 7);
         const int triggers=base+(basic ? 7 : 4);
         for (auto& v:packet) v=0;
-        packet[0]=mode==3 ? 0x31 : 1;
+        packet[0]=mode==3 ? (ps4 ? 0x11 : 0x31) : 1;
+        if (mode==3) CHECK(!decodeSony(packet,size,input,ps4 ? 0x0ce6 : 0x05c4));
+        if (ps4) packet[hat+2]=0xfc; // high bits cycle even with no extra buttons held
         packet[base]=packet[base+1]=128;
-        CHECK(!decodeSony(packet,9,input));
+        CHECK(!decodeSony(packet,9,input,product));
         for (int scene : {world,field,battleScene}) {
             const unsigned keys[]={6,2,0,4,0x28,0x18,0x48};
             const C actions[]={C::PreviousCategory,C::NextCategory,C::PreviousTarget,C::NextTarget,C::Guide,C::AutoWalk,C::Stop};
@@ -64,10 +72,10 @@ int main() {
                 direct.read(scene,900);
                 packet[hat]=8;
                 packet[triggers]=0;
-                CHECK(decodeSony(packet,size,input) && !direct.sample(input,905));
+                CHECK(decodeSony(packet,size,input,product) && !direct.sample(input,905));
                 packet[triggers]=255;
                 packet[hat]=static_cast<std::uint8_t>(keys[i]);
-                CHECK(decodeSony(packet,size,input) && !direct.sample(input,915));
+                CHECK(decodeSony(packet,size,input,product) && !direct.sample(input,915));
                 CHECK(direct.read(scene,940)==C::None);
                 CHECK(direct.read(scene,992)==(scene==battleScene ? battle[i] : actions[i]));
                 CHECK(direct.read(scene,997)==C::None);
@@ -90,7 +98,7 @@ int main() {
         CHECK(direct.read(0,2290)==C::None);
         CHECK(direct.read(field,2700)==C::None);
         packet[hat]=15;
-        CHECK(!decodeSony(packet,size,input));
+        CHECK(!decodeSony(packet,size,input,product));
     }
     const struct { Buttons button; C command; } bindings[] = {
         {left,C::PreviousCategory}, {right,C::NextCategory},

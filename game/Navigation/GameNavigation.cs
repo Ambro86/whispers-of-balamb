@@ -15,14 +15,12 @@ internal sealed class GameNavigation
     // The original character's default 48-unit collision radius is about
     // 38 cm in this scale. The four-metre ambient range is 512 field units.
     private const double UnitsPerMetre = 128;
-    private const double NearRadius = 4 * UnitsPerMetre;
+    internal const double NearRadius = 4 * UnitsPerMetre;
     private const int BeaconVoice = -1;
-    private static readonly int[] Keys = { 0x24, 0x23, 0x21, 0x22, 0x2E };
-    private static readonly NavigationAction[] KeyActions =
-    {
-        NavigationAction.PreviousCategory, NavigationAction.NextCategory,
-        NavigationAction.PreviousTarget, NavigationAction.NextTarget, NavigationAction.Toggle
-    };
+    private const int EntranceVoice = -2;
+    private readonly ZoneCues zones = new();
+    private readonly NavigationKeys keyboard = new(KeyIsDown);
+    private readonly HashSet<NavigationAction> loggedKeys = new();
     private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story" };
     private const int StoryGroup = 4;
 
@@ -34,8 +32,7 @@ internal sealed class GameNavigation
     private long steerDue;
     private readonly Dictionary<int, long> due = new();
     private readonly HashSet<CueKind> logged = new();
-    private readonly bool[] keysDown = new bool[Keys.Length];
-    private int field = -1, selected = -1, group;
+    private int field = -1, loggedField = -1, selected = -1, group;
     private int selectedStory = -1, selectedScript = -1;
     private bool hasControl, guiding, routeBlocked, loggedPadOpen, loggedPadCommand;
     private bool announcedBell, announcedGalleryClock;
@@ -126,13 +123,30 @@ internal sealed class GameNavigation
                         run?.Suspend();
                         // Several Tomb corridors reuse the same field number on reload.
                         if (run != null && run.selected >= 0 && reader.IsChangingField()) run.ResetSelection();
+                        if (run != null && run.field != -1 && focused && menus?.InField == true &&
+                            reader.TryLoadedZone(out ushort id) && id != run.field && HasFocus())
+                            run.EnterZone(id, now);
                         if (!focused) menus?.Clear();
                     }
                     descriptions?.Tick(now, focused && HasFocus(), menus.SettingsVisible, menus.InField,
                         room, catalog.EnemyKey(menus.VisibleEnemy), priority.Busy);
                     int interval = run?.walking != null || menus?.NeedsFastPolling == true ? 8 : descriptions?.InMovie == true ? 22 :
                         menu || run?.hasControl == true ? 38 : 75;
-                    stop.WaitHandle.WaitOne(interval);
+                    if (run?.hasControl != true || menus?.CanBrowseNavigation != true)
+                        stop.WaitHandle.WaitOne(interval);
+                    else
+                    {
+                        // A fast press can start and end inside the 38 ms
+                        // navigation wait. Wake on its leading edge, then
+                        // recheck focus and the scene before acting on it.
+                        long until = clock.ElapsedMilliseconds + interval;
+                        while (!stop.WaitHandle.WaitOne(Math.Min(5, interval)))
+                        {
+                            if (!HasFocus()) { run.keyboard.Reset(); break; }
+                            long sample = clock.ElapsedMilliseconds;
+                            if (run.keyboard.Sample(run.field, sample) || sample >= until) break;
+                        }
+                    }
                 }
             }
         }
@@ -156,15 +170,29 @@ internal sealed class GameNavigation
         }
     }
 
+    private void EnterZone(int id, long now)
+    {
+        ResetSelection();
+        keyboard.Reset();
+        int from = field;
+        field = id;
+        announcedChicobos = candidateChicobos = 0;
+        announcedGalleryClock = false;
+        galleryClockRetry = 0;
+        if (zones.Arrive(from, id, now))
+        {
+            // One-way crossings don't always have a return target.
+            audio.Play(EntranceVoice, CueKind.Exit, 0, 0.8);
+            log("Zone entrance cue " + from + " -> " + id + ".");
+        }
+    }
+
     private void Update(FieldSnapshot frame, long now, MenuSpeech menus, NavigationAction action)
     {
-        if (field != frame.Id)
+        if (field != frame.Id) EnterZone(frame.Id, now);
+        if (loggedField != frame.Id)
         {
-            ResetSelection();
-            field = frame.Id;
-            announcedChicobos = candidateChicobos = 0;
-            announcedGalleryClock = false;
-            galleryClockRetry = 0;
+            loggedField = frame.Id;
             log("Field navigation active in " + frame.Name + " (" + frame.Id + ").");
         }
         // A conversation or crossing can advance the objective a few frames
@@ -173,28 +201,12 @@ internal sealed class GameNavigation
         if (group == StoryGroup && selected >= 0 && selectedStory != frame.StoryProgress)
             ResetSelection();
         if (walking != null && (menus?.CanBrowseNavigation != true || !frame.OnFoot)) EndWalk();
-        if (!hasControl)
+        hasControl = true;
+        keyboard.Sample(menus?.CanBrowseNavigation == true ? frame.Id : 0, now);
+        while (keyboard.Take(out var key))
         {
-            for (int i = 0; i < Keys.Length; i++) keysDown[i] = KeyIsDown(Keys[i]);
-            hasControl = true;
-        }
-        else
-        {
-            for (int i = 0; i < Keys.Length; i++)
-            {
-                bool down = KeyIsDown(Keys[i]);
-                if (down && !keysDown[i])
-                {
-                    var key = KeyActions[i];
-                    if (key == NavigationAction.Toggle && KeyIsDown(0x10))
-                    {
-                        // Ignore Ctrl/Alt combinations, including secure attention.
-                        key = KeyIsDown(0x11) || KeyIsDown(0x12) ? NavigationAction.None : NavigationAction.AutoWalk;
-                    }
-                    if (key != NavigationAction.None) Navigate(key, frame, menus, false);
-                }
-                keysDown[i] = down;
-            }
+            if (loggedKeys.Add(key)) log("Keyboard navigation received " + key + ".");
+            Navigate(key, frame, menus, false);
         }
 
         if (action != NavigationAction.None) Navigate(action, frame, menus, true);
@@ -206,6 +218,7 @@ internal sealed class GameNavigation
             galleryClockRetry = now + 1000;
         }
         UpdateChicoboCount(frame.ChicobosInView, now);
+        zones.SetLanding(frame.Player.Position);
         UpdateProximity(frame, now);
         if (guiding) UpdateBeacon(frame, now);
     }
@@ -230,6 +243,7 @@ internal sealed class GameNavigation
 
     private void Suspend()
     {
+        keyboard.Reset();
         EndWalk();
         if (!hasControl) return;
         // Retain a selection during temporary interruptions on the same field,
@@ -305,12 +319,12 @@ internal sealed class GameNavigation
         if (controller && action == NavigationAction.Open && !loggedPadOpen)
         {
             loggedPadOpen = true;
-            log(pad.DualSense ? "Direct DualSense navigation opened with L2." : "Controller navigation opened with LT.");
+            log(pad.DirectSony ? "Direct Sony navigation opened with L2." : "Controller navigation opened with LT.");
         }
         else if (controller && action != NavigationAction.Open && !loggedPadCommand)
         {
             loggedPadCommand = true;
-            log("Controller navigation received its first command. " + action + ".");
+            log((pad.DirectSony ? "Direct Sony" : "Controller") + " navigation received its first command. " + action + ".");
         }
         if (action == NavigationAction.Open)
         {
@@ -318,7 +332,7 @@ internal sealed class GameNavigation
             if (target != null && frame.Terrain != null && frame.Terrain.FindRoute(frame.Player.Position, target) == null)
                 target = null;
             Speak("Navigation. " + Groups[group] + ". " + (target != null ? frame.SpokenLabel(target) + "." :
-                pad.DualSense ? "Left and right for categories, up and down for targets. Cross to guide. Square to auto-walk. Circle to stop." :
+                pad.DirectSony ? "Left and right for categories, up and down for targets. Cross to guide. Square to auto-walk. Circle to stop." :
                 "Left and right for categories, up and down for targets. A to guide. X to auto-walk. B to stop."));
             return;
         }
@@ -345,7 +359,7 @@ internal sealed class GameNavigation
                 Speak(selected < 0 ? "Select a target first." : "Target unavailable.");
                 return;
             }
-            pad.Halt(controller && pad.DualSense);
+            pad.Halt(controller && pad.DirectSony);
             walking = new AutoWalk();
             guiding = true;
             routeBlocked = false;
@@ -442,9 +456,11 @@ internal sealed class GameNavigation
             switch (target.Kind)
             {
                 case CueKind.Exit:
+                    if (!zones.TryApproach(now, point)) continue;
                     cooldown = 3200;
-                    gain = Math.Min(1, (1 - proportion) / 0.8) * 0.8;
-                    if (target.ProximityRadius > 0) gain = Math.Max(0.25, gain);
+                    // At the edge of the radius the first sample used to
+                    // be almost silent until well after the player crossed.
+                    gain = Math.Clamp(1 - proportion, 0.4, 0.8);
                     break;
                 case CueKind.Person:
                     cooldown = 620 + (int)Math.Round(580 * proportion);

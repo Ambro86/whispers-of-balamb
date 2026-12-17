@@ -12,7 +12,7 @@ extern "C" {
 void sonySample(const ff8nav::SonyInput* input);
 namespace {
 HANDLE quit=nullptr, worker=nullptr;
-HANDLE findPad(USHORT& bytes) {
+HANDLE findPad(USHORT& bytes,USHORT& product) {
     GUID type{};
     HidD_GetHidGuid(&type);
     HDEVINFO list=SetupDiGetClassDevsW(&type,nullptr,nullptr,DIGCF_PRESENT|DIGCF_DEVICEINTERFACE);
@@ -39,7 +39,7 @@ HANDLE findPad(USHORT& bytes) {
         if (!ok) continue;
         result=CreateFileW(detail->DevicePath,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,
             nullptr,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr);
-        if (result!=INVALID_HANDLE_VALUE) { bytes=caps.InputReportByteLength; break; }
+        if (result!=INVALID_HANDLE_VALUE) { bytes=caps.InputReportByteLength; product=id.ProductID; break; }
     }
     SetupDiDestroyDeviceInfoList(list);
     return result;
@@ -50,8 +50,8 @@ DWORD WINAPI listen(void*) {
     if (!ready) return 0;
     HANDLE events[]={quit,ready};
     while (WaitForSingleObject(quit,0)==WAIT_TIMEOUT) {
-        USHORT bytes=0;
-        HANDLE device=findPad(bytes);
+        USHORT bytes=0, product=0;
+        HANDLE device=findPad(bytes,product);
         if (device!=INVALID_HANDLE_VALUE) {
             while (WaitForSingleObject(quit,0)==WAIT_TIMEOUT) {
                 std::uint8_t data[78]{};
@@ -70,7 +70,8 @@ DWORD WINAPI listen(void*) {
                 }
                 if (!count) break;
                 ff8nav::SonyInput input;
-                if (ff8nav::decodeSony(data,count,input)) sonySample(&input);
+                if (ff8nav::decodeSony(data,count,input,product)) sonySample(&input);
+                else if (product==0x0ba0) break; // disconnected adapter
             }
             CloseHandle(device);
             sonySample(nullptr);

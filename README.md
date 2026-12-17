@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.223 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.224 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.223/WhispersOfBalamb-v0.1.223-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.223) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.224/WhispersOfBalamb-v0.1.224-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.224) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -46,17 +46,19 @@ Polish mod speech and all 399 descriptions work independently of the fan patch. 
 
 ## Navigation
 
-DualSense and DualSense Edge can use the direct USB or Bluetooth navigation path or an Xbox layout through Steam Input. With the latter, you may hear Xbox prompts. Direct support covers mod controls. If ordinary movement or game buttons do not work, enable Steam Input. Physical DualSense testing is still needed.
+DualShock 4 (PS4), DualSense and DualSense Edge can use the direct USB or Bluetooth navigation path or an Xbox layout through Steam Input. With the latter, you may hear Xbox prompts. Direct support covers mod controls. If ordinary movement or game buttons do not work, enable Steam Input. Direct PlayStation input still needs testing with physical controllers.
 
-From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. Nearby sounds stay local. Story may be empty when no route is confirmed.
+From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. The Exits sound plays as you approach a crossing and once when you arrive. Change its volume in **Game Options > Accessibility**. Story may be empty when no route is confirmed.
 
 On the **world map**, browse reachable destinations in all directions on the terrain the game has loaded. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. More destinations load as you travel. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
 
 In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
 
+After the Fire Cavern, go back to **Balamb Garden**. When Quistis asks you to change, use **Story** at each crossing. Follow **Garden entrance** through reception and Garden Hall toward the dormitory. In **Squall's room**, walk to **Bed**, confirm and choose **Get changed**. Follow Story back through **Dormitory common room** and **Dormitory exit** to the lobby scene.
+
 **People** uses character names or roles. For example, the classroom includes Quistis and members of the Trepe fan club. Left and right for people sharing a role refer to their positions on screen.
 
-- **Home and End** change categories. **Page Up and Page Down** change targets.
+- **Home and End** change categories. **Page Up and Page Down** change targets. With Num Lock on, **numpad 7 and 1** change categories and **numpad 9 and 3** change targets.
 - **Delete** toggles a directional beacon. With the beacon alone you control movement.
 - **Shift + Delete** starts or stops auto-walk to a selection on foot. Move manually at any time to take over.
 - On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
@@ -70,7 +72,7 @@ With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left
 
 The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
 
-For controller reports, include your controller model, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version and the first controller navigation command.
+For controller reports, include your controller model, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version, the first controller navigation command and the first time each keyboard navigation action reaches the mod. If keyboard browsing fails, include your keyboard layout, screen reader and whether the Num Lock alternatives work.
 
 Please report the area, menu or battle, what you pressed and what you heard. Keep saves and personal information out of public reports.
 

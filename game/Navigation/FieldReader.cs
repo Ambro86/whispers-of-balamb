@@ -62,9 +62,12 @@ internal sealed class FieldSnapshot
     internal bool GalleryClockVisible;
     internal int ChicobosInView;
 
-    // Keep the ambient soundscape local while manual navigation covers the connected field.
+    // A walkable doorway can be just behind the camera at either end of
+    // a crossing. Still require local range, height and traversability.
     internal bool CanPlayProximity(FieldTarget target) => !target.StoryOnly &&
-        (Id == -2 ? target.InWorldCamera : Camera.Contains(target.CuePoint ?? target.Location.Position));
+        (Id == -2 ? target.InWorldCamera :
+            target.Kind == CueKind.Exit && Player.Position.PlanarDistance(target.Location.Position) < GameNavigation.NearRadius ||
+            Camera.Contains(target.CuePoint ?? target.Location.Position));
 
     // Disambiguate repeated roles only when they are spoken. Projection uses
     // the same snapshot as visibility, never the order of the actor slots.
@@ -231,6 +234,17 @@ internal sealed class FieldReader
         memory.Word(Mode, out ushort mode) && mode == 1 &&
         (memory.Byte(Transition, out byte transition) && transition is 1 or 7 ||
          memory.Dword(FieldFlow, out uint flow) && flow == 6);
+
+    // Some arrivals immediately start dialogue, before Squall is controllable.
+    // Don't enumerate targets or accept inputs while the scene has control.
+    internal bool TryLoadedZone(out ushort current)
+    {
+        current = 0;
+        return memory.Word(Mode, out ushort mode) && mode == 1 &&
+            memory.Dword(FieldFlow, out uint flow) && flow == 4 &&
+            memory.Byte(Transition, out byte transition) && transition == 0 &&
+            memory.Word(CurrentField, out current) && current >= 74 && current != 75;
+    }
 
     private bool IsPlayable() =>
         memory.Word(Mode, out ushort mode) && mode == 1 &&
@@ -2247,6 +2261,10 @@ internal sealed class FieldReader
             };
             if (stance is FieldPoint spot && currentMesh.TryLocate(spot, locks, reachable, out var reachableSpot))
                 approach = reachableSpot;
+            // The sliding sample on line 64 can merge with landmark 400
+            // midway through walking. Keep the stable entrance throughout.
+            if (field == 237 && entity == 64 && targets.Exists(t => t.Id == 400 && t.Kind == CueKind.Exit))
+                continue;
             if (targets.Exists(target => target.Kind == kind && target.Location.Position.Distance(approach.Position) < 12))
                 continue;
 
@@ -2849,9 +2867,11 @@ internal sealed class FieldReader
         (888, 889) => "Classroom console",
         (159, 160) => "Garden entrance",
         (160, 159) => "Front gate",
+        (160, 161) => "Walkway to reception",
         (161, 160) => "Garden entrance",
         (162, 161) => "Walkway to the front gate",
         (165 or 167, 163) => "Reception",
+        (165 or 167, 168) => "West hallway",
         (139 or 142, 137) => "Hallway to the elevator",
         (139 or 142, 143) => "Balcony hallway",
         (129, 131) => "Fire Cavern entrance",
@@ -2898,7 +2918,8 @@ internal sealed class FieldReader
         (226, 214) => "Training Center",
         (228 or 231, 174) => "Garden Hall",
         (237, 240) or (243, 241) => "Squall's room",
-        (241 or 242, 243) => "Dormitory common room",
+        (238 or 240, 237) or (241 or 242, 243) => "Dormitory common room",
+        (237, 238) => "Bedroom",
         (243, 242) => "Bedroom",
         (263, 264) => "SeeD cabin",
         (675, 682) => "Track hallway",

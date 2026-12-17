@@ -38,7 +38,7 @@ internal sealed class NavigationPad : IDisposable
         try
         {
             var result = new NavigationPad(NativeLibrary.Load(Path.Combine(directory, "ff8-access-options.dll")), engine);
-            log("Controller navigation attached. Hold LT to browse or check party information in battle.");
+            log("Controller navigation attached. Hold LT or L2 to browse or check party information in battle.");
             return result;
         }
         catch (Exception ex)
@@ -48,11 +48,11 @@ internal sealed class NavigationPad : IDisposable
         }
     }
 
-    internal bool DualSense { get; private set; }
+    internal bool DirectSony { get; private set; }
     internal NavigationAction Next(int scene)
     {
         int code = read(scene);
-        if (code != 0) DualSense = (code & 0x100) != 0;
+        if (code != 0) DirectSony = (code & 0x100) != 0;
         return (NavigationAction)(code & 0xff);
     }
     internal NavigationAction NextPartyAction() => Next(-3);

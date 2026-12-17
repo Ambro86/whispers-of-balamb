@@ -12,11 +12,11 @@ English uses the original voice recordings. Other languages send translated movi
 
 Controller navigation
 
-DualSense and DualSense Edge support direct USB and Bluetooth input. Hold L2 and use D-pad Left or Right for categories, Up or Down for targets, Cross for guidance, Square for auto-walk and Circle to stop. In battle hold L2, press Left or Right to choose a party member, Up for HP or Down for status. Steam Input can also map these to the Xbox controls described below. On a direct connection, navigation support does not remap the rest of the game's controls.
+DualShock 4, DualSense and DualSense Edge support direct USB and Bluetooth input. Hold L2 and use D-pad Left or Right for categories, Up or Down for targets, Cross for guidance, Square for auto-walk and Circle to stop. In battle hold L2, press Left or Right to choose a party member, Up for HP or Down for status. Steam Input can also map these to the Xbox controls described below. On a direct connection, navigation support does not remap the rest of the game's controls.
 
 Hold LT (L2) while exploring a field or the world map. Prism reads the current category and selection. Use D-pad Left and Right to change categories, and Up and Down to browse targets. Hold a direction to repeat. The categories are All targets, Exits, People, Objects and Story.
 
-From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. Nearby sounds stay local. Some scenes and routes have no confirmed target.
+From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. The Exits sound plays near a crossing and once when you enter another area. Adjust it in Game Options under Accessibility. Some scenes and routes have no confirmed target.
 
 While traveling on the world map, browse in every direction without turning the camera. All targets and Exits include reachable entrances on terrain the game has loaded. Outside Balamb Garden before the exam, choose Story and press Page Down or hold LT and press D-pad Down to find Fire Cavern. As you travel, more terrain loads. Close the full-screen map to resume navigation.
 
@@ -26,7 +26,7 @@ While holding LT, press A (Cross) to start the beacon for manual movement or B (
 
 Release LT for ordinary controls. LT with a left stick click opens the System Menu, LT with a right stick click shows control mapping, and LT with RT still works in battle.
 
-Keyboard navigation uses Home and End for categories, Page Up and Page Down for targets, and Delete to toggle the beacon.
+Keyboard navigation uses Home and End for categories, Page Up and Page Down for targets, and Delete to toggle the beacon. With Num Lock on, numpad 7 and 1 change categories and numpad 9 and 3 change targets.
 
 Auto-walk
 
