@@ -24,6 +24,12 @@ internal static class MenuFrameReader
         "in", "e ", "ne", "to", "re", "HP", "l ", "ll", "GF", "nt", "il", "o ",
         "ef", "on", " w", " r", "wi", "fi", "EC", "s ", "ar", "FE", " S", "ag"
     };
+    // Two-letter codes 0xe8..0xff in the Polish menu and battle text.
+    private static readonly string[] PolishPairs =
+    {
+        "a ", "ni", "zy", "ie", "cz", "ia", "y ", " m", "ra", "mi", " p", "e ",
+        "rz", " G", "GF", "en", "na", " o", "je", " n", "Fa", " w", "o ", " z"
+    };
 
     internal static MenuOwner GetOwner(byte[] frame) =>
         new(Dword(frame, 8), Dword(frame, 12), Dword(frame, 16), Dword(frame, 20));
@@ -138,12 +144,29 @@ internal static class MenuFrameReader
         if (line.Length > 0) rows.Add(new MenuText(x, y, lastX + 4, palette, line, page));
     }
 
+    // Both rendered menu glyphs and field-window bytes are decoded on the
+    // capture worker. The font belongs to the game, not the speech preference.
+    [ThreadStatic] internal static bool PolishFont;
+
     internal static string DecodeCell(int cell)
     {
         if (cell < BasicGlyphs.Length) return BasicGlyphs[cell].ToString();
         if (cell >= 0x25 && cell < 0x25 + Letters.Length) return Letters[cell - 0x25].ToString();
-        if (cell >= 0x59 && cell < 0x59 + Accents.Length) return Accents[cell - 0x59].ToString();
-        if (cell >= 0xc8 && cell < 0xc8 + Pairs.Length) return Pairs[cell - 0xc8];
+        if (cell >= 0x59 && cell < 0x59 + Accents.Length)
+        {
+            if (PolishFont)
+            {
+                return cell switch
+                {
+                    0x5a => "Ż", 0x5b => "Ź", 0x5c => "Ą", 0x5d => "Ć", 0x66 => "Ó",
+                    0x6a => "Ń", 0x6d => "Ę", 0x6e => "Ł", 0x70 => "Ś", 0x71 => "ć",
+                    0x72 => "ź", 0x73 => "ż", 0x76 => "ń", 0x77 => "ś", 0x7f => "ą",
+                    0x80 => "ó", 0x81 => "ę", 0x84 => "ł", _ => Accents[cell - 0x59].ToString()
+                };
+            }
+            return Accents[cell - 0x59].ToString();
+        }
+        if (cell >= 0xc8 && cell < 0xc8 + Pairs.Length) return (PolishFont ? PolishPairs : Pairs)[cell - 0xc8];
         return cell switch
         {
             0x1e => "”", 0x1f => "“", 0x20 => "'", 0x21 => "#", 0x22 => "$", 0x23 => "'", 0x24 => "_", 0x89 => "[",

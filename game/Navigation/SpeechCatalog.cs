@@ -13,8 +13,8 @@ namespace Ff8.Accessibility.Navigation;
 // game text, route identities and the original movie clock stay language neutral.
 internal sealed class SpeechCatalog : ISpeechOutput
 {
-    internal static readonly string[] Codes = { "auto", "en", "fr", "it", "de", "es", "ja" };
-    internal static readonly string[] Names = { "Game language", "English", "Français", "Italiano", "Deutsch", "Español", "日本語" };
+    internal static readonly string[] Codes = { "auto", "en", "fr", "it", "de", "es", "ja", "pl" };
+    internal static readonly string[] Names = { "Game language", "English", "Français", "Italiano", "Deutsch", "Español", "日本語", "Polski" };
     private readonly ISpeechOutput output;
     private readonly Action<string> log;
     private readonly string game;
@@ -76,7 +76,20 @@ internal sealed class SpeechCatalog : ISpeechOutput
     }
 
     internal string Description(string id) => Translated ? descriptions.GetValueOrDefault(id) : null;
-    internal string EnemyKey(string label) => label != null && enemies != null ? enemies.GetValueOrDefault(label, label) : label;
+    internal string EnemyKey(string label)
+    {
+        // Enemy identity follows the game's visible name even if the player
+        // overrides speech and chooses, for example, the English recordings.
+        if (game == "pl")
+        {
+            label = label switch
+            {
+                "Rudawka" => "Red Bat", "Skrzydlik" => "Bite Bug", "Bomba" => "Bomb",
+                "Ifryt" => "Ifrit", "Spadochroniarz" => "Paratrooper", _ => label
+            };
+        }
+        return label != null && enemies != null ? enemies.GetValueOrDefault(label, label) : label;
+    }
 
     internal bool Describe(string id)
     {

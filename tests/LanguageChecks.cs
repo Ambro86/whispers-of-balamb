@@ -57,5 +57,68 @@ internal static class LanguageChecks
         catalog.Select(0);
         check(!catalog.Translated && !catalog.Describe("room136_001"), "Follow game restores original recordings");
         check(new SpeechCatalog(sink, _ => {}, "fr", 0).Translate("Story") == "Histoire", "Automatic French speech");
+        check(SpeechCatalog.Codes[6] == "ja" && SpeechCatalog.Codes[7] == "pl",
+            "Polish appended without changing saved language indices");
+        var fan = new SpeechCatalog(sink, _ => {}, "pl", 0);
+        check(fan.Translate("Story") == "Fabuła" && fan.Translate("Fire Cavern") == "Jaskinia Ognia" &&
+            fan.Translate("Junction") == "Łączność" && fan.Translate("Squall") == "Squall",
+            "Polish mod speech follows patch terminology without translating Squall");
+        check(fan.Translate("“Jesteś tutaj? Łączność.”") == "“Jesteś tutaj? Łączność.”" &&
+            fan.Describe("room136_001") && sink.Last.Contains("ścieżka") && !sink.Interrupt,
+            "Polish speech keeps native dialogue and queues the selected description");
+        fan.Select(1);
+        check(!fan.Translated && fan.EnemyKey("Ifryt") == "Ifrit" &&
+            fan.EnemyKey("Skrzydlik") == "Bite Bug" && fan.EnemyKey("Rudawka") == "Red Bat" &&
+            fan.EnemyKey("Bomba") == "Bomb" && fan.EnemyKey("Spadochroniarz") == "Paratrooper",
+            "Polish enemy names select original English recordings when requested");
+        var dir = Path.Combine(Path.GetTempPath(), "ff8-locale-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string archive = Path.Combine(dir, "main.zzz");
+        try
+        {
+            check(!PolishPatch.Active(dir, "en"), "No archive falls back to retail font");
+            void Fixture(string header, int count = 1, int offset = 42)
+            {
+                using var file = new BinaryWriter(File.Create(archive));
+                var name = System.Text.Encoding.ASCII.GetBytes(@"data\lang-en\texts.txt");
+                var payload = System.Text.Encoding.ASCII.GetBytes(header);
+                file.Write(count);
+                file.Write(name.Length);
+                file.Write(name);
+                file.Write((long)offset);
+                file.Write(payload.Length);
+                file.Write(payload);
+            }
+            const string demo = "NOWA GRA\r\nKontynuacja\r\nAutorzy";
+            Fixture(demo);
+            check(PolishPatch.Active(dir,"en") && !PolishPatch.Active(dir,"fr"),
+                "Only the patched English language activates the Polish font");
+            Fixture("NEW GAME\r\nContinue\r\nCREDITS");
+            check(!PolishPatch.Active(dir, "en"), "Original title data stays English");
+            Fixture(demo.Replace("GRA","ABC"));
+            check(!PolishPatch.Active(dir, "en"), "Same-sized unrelated mod does not activate Polish");
+            Fixture(demo, 2);
+            check(!PolishPatch.Active(dir, "en"), "Reject overlapping archive index");
+            Fixture(demo, 1, 700);
+            check(!PolishPatch.Active(dir, "en"), "Reject truncated game archive");
+            static string Cell(int index) => Ff8.Accessibility.Menus.MenuFrameReader.DecodeCell(index);
+            string Decode(params int[] indices) => string.Concat(indices.Select(Cell));
+            var original = Decode(0x84,0x7f,0xc8,0xda);
+            Ff8.Accessibility.Menus.MenuFrameReader.PolishFont = true;
+            check(Decode(0x5c,0x5d,0x6d,0x6e,0x6a,0x66,0x70,0x5b,0x5a,
+                0x7f,0x71,0x81,0x84,0x76,0x80,0x77,0x72,0x73) == "ĄĆĘŁŃÓŚŹŻąćęłńóśźż",
+                "All eighteen uppercase and lowercase Polish glyphs");
+            check(Decode(0xc8,0xda,0xd6,0xdf)=="a jeGF z", "Polish compressed pairs including spaces");
+            Ff8.Accessibility.Menus.MenuFrameReader.PolishFont = false;
+            catalog.Select(7);
+            check(Decode(0x84,0x7f,0xc8,0xda) == original && original == "úòinEC",
+                "Speech-only Polish leaves the retail character table intact");
+        }
+        finally
+        {
+            Ff8.Accessibility.Menus.MenuFrameReader.PolishFont = false;
+            if (File.Exists(archive)) File.Delete(archive);
+            Directory.Delete(dir);
+        }
     }
 }

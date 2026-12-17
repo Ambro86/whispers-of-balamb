@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.222 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.223 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.222/WhispersOfBalamb-v0.1.222-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.222) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.223/WhispersOfBalamb-v0.1.223-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.223) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -30,11 +30,19 @@ Press Escape for the System Menu, open Game Options and move to **Accessibility*
 
 ## Speech language and audio descriptions
 
-Open **Game Options → Accessibility → Speech language**. From the top, press Up twice. Use Left or Right to choose **Game language**, English, Français, Italiano, Deutsch, Español or 日本語. The change applies immediately. Game language follows the launcher setting when the mod starts.
+Open **Game Options → Accessibility → Speech language**. From the top, press Up twice. Use Left or Right to choose **Game language**, English, Français, Italiano, Deutsch, Español, 日本語 or Polski. The change applies immediately. Game language follows the launcher setting when the mod starts.
 
 For **Japanese speech**, keep the game itself on one of the five shared-engine languages and choose **日本語** inside Accessibility. The separate Japanese engine is unsupported. Changing speech leaves game dialogue in the original game language. Some prompts can still contain English. These beta translations are machine-assisted and need feedback from fluent players.
 
-English keeps the recorded descriptions. The other five speech choices send translated movie, credits, room and battle descriptions through Prism. Set the reading voice, speed and speech volume in your screen reader. Long lines may overlap or be interrupted by dialogue. Each language has its own room and battle history.
+English keeps the recorded descriptions. The other six speech choices send translated movie, credits, room and battle descriptions through Prism. Set the reading voice, speed and speech volume in your screen reader. Long lines may overlap or be interrupted by dialogue. Each language has its own room and battle history.
+
+### Polski
+
+Wybierz **Game Options → Accessibility**. Od pierwszej pozycji naciśnij dwa razy strzałkę w górę. W opcji **Speech language** wybierz **Polski**. Ustaw polski głos w czytniku ekranu. Mod będzie odczytywać komunikaty oraz audiodeskrypcję po polsku.
+
+Aby grać z polskimi dialogami, użyj osobnego [spolszczenia Balamb.pl](https://balamb.pl/projekty/final-fantasy-viii-pl/) dla wersji **Remastered (Steam)**. W programie uruchamiającym wybierz angielski język gry. Po ponownym uruchomieniu gry **Game language** automatycznie rozpozna spolszczenie 1.0. Zmiana języka mowy nie zmienia języka samej gry.
+
+Polish mod speech and all 399 descriptions work independently of the fan patch. With Balamb.pl Steam Remastered 1.0 installed separately and English selected in the launcher, **Game language** recognizes the translation on startup. The reader uses its Polish font and text codes even if you choose another speech language. Other translation versions or repacks may need separate support. The game translation and its installer are not included.
 
 ## Navigation
 

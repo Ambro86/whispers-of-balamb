@@ -2,7 +2,11 @@ Whispers of Balamb for Final Fantasy VIII Remastered
 
 Speech language
 
-Open Game Options, Accessibility, then go up twice from Beacon volume to Speech language. Use Left or Right to choose Game language, English, Français, Italiano, Deutsch, Español or 日本語. Game language follows the launcher on the shared English, French, German, Italian and Spanish game engine. For Japanese speech, keep the game on one of those five languages and select 日本語 here. The separate Japanese game executable is unsupported. Game dialogue stays in the language of the game. Some mod phrases may remain in English or need translation corrections.
+Open Game Options, Accessibility, then go up twice from Beacon volume to Speech language. Use Left or Right to choose Game language, English, Français, Italiano, Deutsch, Español, 日本語 or Polski. Game language follows the launcher on the shared English, French, German, Italian and Spanish game engine. For Japanese speech, keep the game on one of those five languages and select 日本語 here. The separate Japanese game executable is unsupported. Game dialogue stays in the language of the game. Some mod phrases may remain in English or need translation corrections.
+
+Polski. W menu Game Options wybierz Accessibility. Naciśnij dwa razy strzałkę w górę, aby przejść do opcji Speech language, a następnie wybierz Polski. Jeśli używasz spolszczenia Balamb.pl 1.0 do wersji Steam Remastered, wybierz angielski język gry i pozostaw opcję Język gry. Mod rozpozna spolszczenie po ponownym uruchomieniu gry. Bez spolszczenia polskie będą komunikaty moda i audiodeskrypcja. Ustaw polski głos w czytniku ekranu.
+
+Polish speech works with or without the separate Balamb.pl Remastered Steam 1.0 patch. To use the patch, choose English in the game launcher and Game language for speech. Restart the game after installing the translation. Changing speech alone leaves game text and character decoding alone.
 
 English uses the original voice recordings. Other languages send translated movie, credits, room and battle descriptions to your screen reader through Prism. Choose a suitable voice in your screen reader and use its rate and volume controls. Room and battle replay history is separate for each language.
 

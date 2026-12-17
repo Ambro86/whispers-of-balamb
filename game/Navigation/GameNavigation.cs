@@ -82,7 +82,14 @@ internal sealed class GameNavigation
             using (var pad = capture == null || speaker == null ? null : NavigationPad.Attach(directory, memory.EngineBase, log))
             {
                 log("Field navigation attached to FFVIII process " + game.Id + ".");
-                var catalog = new SpeechCatalog(speaker, log, SpeechCatalog.ReadGameLanguage(), options.Values.SpeechLanguage);
+                string language = SpeechCatalog.ReadGameLanguage();
+                MenuFrameReader.PolishFont = PolishPatch.Active(root, language);
+                if (MenuFrameReader.PolishFont)
+                {
+                    language = "pl";
+                    log("Detected the Balamb.pl Polish font and English-slot translation.");
+                }
+                var catalog = new SpeechCatalog(speaker, log, language, options.Values.SpeechLanguage);
                 options.AttachSpeech(catalog);
                 var priority = new SpeechPriority(catalog);
                 var speech = new LauncherSpeech(priority, log);
@@ -133,6 +140,7 @@ internal sealed class GameNavigation
         {
             log("Field navigation stopped. " + error);
         }
+        finally { MenuFrameReader.PolishFont = false; }
     }
 
     private static FieldCueAudio TryOpenCueAudio(string directory, AccessibilityAudio options, Action<string> log)
