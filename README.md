@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.220 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
+Version 0.1.221 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.220/WhispersOfBalamb-v0.1.220-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.220) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.221/WhispersOfBalamb-v0.1.221-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.221) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -31,6 +31,8 @@ Press Escape for the System Menu, open Game Options and move to **Accessibility*
 ## Navigation
 
 From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. Nearby sounds stay local. Story may be empty when no route is confirmed.
+
+On the **world map**, browse reachable destinations in all directions on the terrain the game has loaded. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. More destinations load as you travel. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
 
 In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
 

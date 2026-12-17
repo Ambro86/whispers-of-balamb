@@ -55,6 +55,14 @@ internal sealed class WorldTerrain
         return found;
     }
 
+    // Flying actors can be over water with no landing surface.
+    internal bool IsResident(FieldPoint point)
+    {
+        int column = (int)Wrap(point.X + 0x60000, XSpan) / BlockUnits;
+        int row = (int)Wrap(point.Y + 0x48000, YSpan) / BlockUnits;
+        return sectors.ContainsKey(row / 4 * 32 + column / 4);
+    }
+
     internal bool TryGardenLanding(FieldPoint point, out FieldPoint ground)
     {
         return TrySurface(point, out ground, out Face surface) && surface.CanDisembark &&
@@ -120,6 +128,10 @@ internal sealed class WorldTerrain
         }
         return Math.Abs(previous - end.Z) <= 32;
     }
+
+    internal List<FieldPoint> FindRoute(FieldPoint start, FieldTarget target) =>
+        FindRoute(start, target.Location.Position, target.Approach,
+            target.StopAtInteractionRange ? target.InteractionDistance : 0, target.Waypoints);
 
     internal List<FieldPoint> FindRoute(FieldPoint start, FieldPoint end, FieldPoint? approach = null,
         double stopWithin = 0, FieldPoint[] waypoints = null)

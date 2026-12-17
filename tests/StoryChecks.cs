@@ -124,7 +124,21 @@ internal static class StoryChecks
         var garden = Target(700, "Balamb Garden", CueKind.Exit);
         var cave = Target(701, "Fire Cavern", CueKind.Exit);
         room = Scene(-2, 17, garden, cave);
-        check(StoryNavigation.Targets(room).Single() == cave, "World map uses the visible cave entrance");
+        garden.InWorldCamera = true;
+        check(GameNavigation.Browse(room, 4).Single() == cave && !room.CanPlayProximity(cave),
+            "Story can select the off-camera Fire Cavern without an ambient cue");
+        check(GameNavigation.Browse(room, 0).SequenceEqual(new[] { garden, cave }) &&
+            GameNavigation.Browse(room, 1).SequenceEqual(new[] { garden, cave }) && room.CanPlayProximity(garden),
+            "All targets and Exits include both sides of the party");
+        garden.InWorldCamera = false;
+        cave.InWorldCamera = true;
+        check(!room.CanPlayProximity(garden) && room.CanPlayProximity(cave) &&
+            GameNavigation.Browse(room, 4).Single() == cave && GameNavigation.Browse(room, 1).Count == 2,
+            "Turning changes ambient eligibility without losing a world destination");
+        room.Targets.Remove(cave);
+        check(GameNavigation.Browse(room, 4).Count == 0 && GameNavigation.Browse(room, 1).Single() == garden,
+            "A missing world entrance cannot be reconstructed from its story name");
+        room.Targets.Add(cave);
         room.StoryProgress = 30;
         check(StoryNavigation.Targets(room).Single() == garden, "World goal changes after the test");
         room.Targets.Clear();

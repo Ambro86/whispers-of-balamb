@@ -20,6 +20,7 @@ internal sealed class FieldTarget
     internal int Script = -1;
     internal int Destination = -1;
     internal bool StoryOnly;
+    internal bool InWorldCamera;
     internal FieldPoint? CuePoint;
 
     internal FieldTarget(int id, string label, CueKind kind, MeshLocation location, double interactionDistance,
@@ -63,7 +64,7 @@ internal sealed class FieldSnapshot
 
     // Keep the ambient soundscape local while manual navigation covers the connected field.
     internal bool CanPlayProximity(FieldTarget target) => !target.StoryOnly &&
-        (Id == -2 || Camera.Contains(target.CuePoint ?? target.Location.Position));
+        (Id == -2 ? target.InWorldCamera : Camera.Contains(target.CuePoint ?? target.Location.Position));
 
     // Disambiguate repeated roles only when they are spoken. Projection uses
     // the same snapshot as visibility, never the order of the actor slots.

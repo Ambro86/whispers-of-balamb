@@ -7,6 +7,7 @@ internal sealed class WorldReader
 {
     private const uint GameContext = 0x01A79D88;
     private const uint WorldLoop = 0x0053F0F0;
+    private const uint LeavingWorld = 0x0203ED2C;
     private const uint Position = 0x0203EE80;
     private const uint WorldStory = 0x02036BDE;
     private const uint Vehicle = 0x020409E0;
@@ -193,6 +194,9 @@ internal sealed class WorldReader
         return memory.Word(0x01CD8FC6, out ushort mode) && mode == 2 &&
             memory.Dword(GameContext, out uint context) && context != 0 &&
             memory.Dword(context + 0xB40, out uint loop) && loop == WorldLoop &&
+            // The world loop keeps running through the exit fade. Movement has
+            // already stopped, so end guidance before the crossing times out.
+            memory.Dword(LeavingWorld, out uint leaving) && leaving == 0 &&
             memory.Byte(0x00C75CF8, out byte display) && display < 3 &&
             memory.Dword(0x02036AE0, out uint pause) && pause == 0 &&
             memory.Byte(0x02036B70, out byte docking) && docking == 0 &&
@@ -207,11 +211,12 @@ internal sealed class WorldReader
         bool ridingChocobo = vehicle == 49;
         bool piloting = vehicle is 48 or 50;
         FieldPoint player = ReadPoint(position);
-        // Resolve landmarks against the current game's loaded terrain. The
-        // entrance flag and current camera both have to agree with the sampled point.
+        // The camera controls nearby sounds. Browse the resident terrain in every
+        // direction, including the land behind the party and beyond the horizon.
         if (!memory.Read(CameraMatrix, matrix, matrix.Length) ||
             !memory.Read(CameraTranslation, translation, translation.Length) ||
-            !memory.Word(0x01CA92E4, out ushort zoom) || zoom is not (640 or 1024) ||
+            // RT interpolates between the two views while the game still accepts movement.
+            !memory.Word(0x01CA92E4, out ushort zoom) || zoom is < 640 or > 1024 ||
             !memory.Word(driving || piloting ? VehicleHeading : WorldHeading, out ushort yaw) || yaw > 4095) return false;
 
         WorldTerrain terrain = WorldTerrain.Read(memory, vehicle);
@@ -231,32 +236,25 @@ internal sealed class WorldReader
         int entranceIds = vehicle switch { 32 or 132 => 680, 48 => 700, 50 => 710, _ => 600 };
         bool onFoot = vehicle < 10 || vehicle == 128;
         FieldPoint? parkedGarden = onFoot
-            ? ReadParkedVehicle(GardenSlot, 64, 65, player, terrain, zoom) ??
-              ReadParkedVehicle(AlternateGardenSlot, 64, 65, player, terrain, zoom)
+            ? ReadParkedVehicle(GardenSlot, 64, 65, terrain) ??
+              ReadParkedVehicle(AlternateGardenSlot, 64, 65, terrain)
             : null;
         FieldPoint? parkedRagnarok = onFoot || ridingChocobo
-            ? ReadParkedVehicle(RagnarokSlot, 1, 1, player, terrain, zoom)
+            ? ReadParkedVehicle(RagnarokSlot, 1, 1, terrain)
             : null;
         FieldTarget continuedBeacon = null;
         for (int index = 0; index < entrances.Length; index++)
         {
             var (name, location, firstStory, endStory, approach, supportsChocobo, requiresWarp) = entrances[index];
-            if (ridingChocobo && !supportsChocobo || story < firstStory || story >= endStory || player.PlanarDistance(location) > 16000 ||
+            if (ridingChocobo && !supportsChocobo || story < firstStory || story >= endStory ||
                 !terrain.TryGround(location, out FieldPoint gate, out bool entrance) || requiresWarp && !entrance ||
                 Math.Abs(gate.Z - location.Z) > 32) continue;
             int id = entranceIds + index;
-            bool visible = Visible(player, gate, zoom);
             FieldPoint? approachShip = parkedRagnarok;
             bool trackingLanding = onFoot && id == trackedBeacon &&
                 (name is "Dollet" or "Timber" || ForestLanding(name).HasValue);
             if (trackingLanding && approachShip == null)
-                approachShip = ReadParkedVehicle(RagnarokSlot, 1, 1, player, terrain, zoom, requireVisible: false);
-            if (!visible && (!trackingLanding || !(name switch
-                {
-                    "Dollet" => NearDolletLanding(player, approachShip),
-                    "Timber" => NearTimberLanding(player, approachShip),
-                    _ => NearKnownForestLanding(name, player, approachShip)
-                }))) continue;
+                approachShip = ReadParkedVehicle(RagnarokSlot, 1, 1, terrain, requireDrawn: false);
             // The platform approaches the entrance beside the parked train.
             FieldPoint? routeVia = null;
             if (approach is FieldPoint waypoint && player.X > gate.X && player.Y < waypoint.Y - 45 &&
@@ -288,11 +286,8 @@ internal sealed class WorldReader
                 "Timber" => TimberTownWaypoints(player, approachShip),
                 _ => ForestEntranceWaypoints(name, player, approachShip)
             };
-            var target = new FieldTarget(id, name, CueKind.Exit,
-                new MeshLocation(destination, -1), 96, routeVia, waypoints);
-            // A selected route can continue around the ship while the entrance is out of view.
-            if (visible) targets.Add(target);
-            else continuedBeacon = target;
+            targets.Add(new FieldTarget(id, name, CueKind.Exit,
+                new MeshLocation(destination, -1), 96, routeVia, waypoints) { CuePoint = gate });
         }
 
         if (vehicle == 48 && story >= 750)
@@ -316,9 +311,8 @@ internal sealed class WorldReader
         for (int index = 0; onFoot && index < WalkingLandmarks.Length; index++)
         {
             var (name, location, firstStory) = WalkingLandmarks[index];
-            if (story < firstStory || player.PlanarDistance(location) > 16000 ||
-                !terrain.TryGround(location, out FieldPoint groundPoint, out _) ||
-                Math.Abs(groundPoint.Z - location.Z) > 32 || !Visible(player, groundPoint, zoom)) continue;
+            if (story < firstStory || !terrain.TryGround(location, out FieldPoint groundPoint, out _) ||
+                Math.Abs(groundPoint.Z - location.Z) > 32) continue;
             FieldPoint[] waypoints = name switch
             {
                 "Grandidi Forest" => GrandidiForestWaypoints(player, parkedRagnarok),
@@ -332,11 +326,11 @@ internal sealed class WorldReader
         {
             if (ReadJumboCactuar(player, terrain, zoom) is FieldTarget cactuar) targets.Add(cactuar);
             if (story is >= 3900 and < 5000)
-                AddTimeCompressionPortals(targets, player, terrain, zoom);
+                AddTimeCompressionPortals(targets, terrain);
             if (parkedRagnarok is FieldPoint ship)
                 targets.Add(RagnarokTarget(player, ship, terrain));
             else if (trackedBeacon == RagnarokTargetId &&
-                     ReadParkedVehicle(RagnarokSlot, 1, 1, player, terrain, zoom, requireVisible: false) is FieldPoint trackedShip &&
+                     ReadParkedVehicle(RagnarokSlot, 1, 1, terrain, requireDrawn: false) is FieldPoint trackedShip &&
                      CanGuideDolletBoarding(player, trackedShip))
                 continuedBeacon = RagnarokTarget(player, trackedShip, terrain);
             if (parkedGarden is FieldPoint garden)
@@ -349,10 +343,11 @@ internal sealed class WorldReader
         }
         if (vehicle == 50 && story is >= 3790 and < 3900 &&
             player.PlanarDistance(new FieldPoint(86016, 26624, -1200)) <= 16000 &&
-            ReadMovingDestination(91, player, zoom) is FieldPoint pandora)
+            ReadMovingDestination(91, terrain) is FieldPoint pandora)
         {
             var approach = new FieldPoint(pandora.X, pandora.Y, player.Z);
-            targets.Add(new FieldTarget(720, "Lunatic Pandora", CueKind.Exit, new MeshLocation(approach, -1), 3000));
+            targets.Add(new FieldTarget(720, "Lunatic Pandora", CueKind.Exit, new MeshLocation(approach, -1), 3000)
+                { CuePoint = pandora });
         }
         if (vehicle == 48)
         {
@@ -363,19 +358,24 @@ internal sealed class WorldReader
                 >= 1350 and < 1550 => (88, "White SeeD ship", 722),
                 _ => (0, null, 0)
             };
-            if (label != null && ReadMovingDestination((byte)type, player, zoom) is FieldPoint destination &&
+            if (label != null && ReadMovingDestination((byte)type, terrain) is FieldPoint destination &&
                 terrain.TryGround(destination, out FieldPoint approach, out _))
                 // The Garden can board the ship before reaching the ordinary world-map cue radius.
                 targets.Add(new FieldTarget(id, label, CueKind.Exit, new MeshLocation(approach, -1),
-                    type == 79 ? 3000 : 150, stopAtInteractionRange: type == 79, proximityRadius: type == 88 ? 2304 : 0));
+                    type == 79 ? 3000 : 150, stopAtInteractionRange: type == 79, proximityRadius: type == 88 ? 2304 : 0)
+                    { CuePoint = destination });
         }
 
+        foreach (FieldTarget target in targets)
+            target.InWorldCamera = Visible(player, target.CuePoint ?? target.Location.Position, zoom);
+
         if (!IsPlayable(out uint currentVehicle) || currentVehicle != vehicle || !memory.Read(Position, position, position.Length) ||
-            player.PlanarDistance(ReadPoint(position)) > 128) return false;
+            player.PlanarDistance(ReadPoint(position)) > 128 ||
+            !memory.Word(WorldStory, out ushort currentStory) || story != currentStory) return false;
         frame = new FieldSnapshot
         {
             Id = -2,
-            StoryProgress = memory.Word(WorldStory, out ushort currentStory) && story == currentStory ? story : -1,
+            StoryProgress = story,
             OnFoot = onFoot,
             Name = "world map",
             Player = new MeshLocation(ground, -1),
@@ -388,8 +388,7 @@ internal sealed class WorldReader
 
         void AddGardenLanding(int id, string label, FieldPoint landing, FieldPoint? seaApproach = null)
         {
-            if (player.PlanarDistance(landing) > 16000 || !terrain.TryGardenLanding(landing, out FieldPoint shore) ||
-                !Visible(player, shore, zoom)) return;
+            if (!terrain.TryGardenLanding(landing, out FieldPoint shore)) return;
             // Come in from the low edge of the shore while the Garden is over water.
             FieldPoint? approach = null;
             if (ground.Z >= -16 && seaApproach is FieldPoint entry &&
@@ -566,19 +565,18 @@ internal sealed class WorldReader
     }
 
     private FieldPoint? ReadParkedVehicle(uint slotAddress, byte firstType, byte lastType,
-        FieldPoint player, WorldTerrain terrain, double zoom, bool requireVisible = true)
+        WorldTerrain terrain, bool requireDrawn = true)
     {
         if (!memory.Dword(slotAddress, out uint slot) || !TryReadWorldActorCount(out uint count) || slot >= count ||
             !TryReadWorldActor(WorldActors + slot * WorldActorSize, firstType, lastType,
-                out FieldPoint actor, requireDrawn: requireVisible) ||
-            player.PlanarDistance(actor) > 10240 || requireVisible && !Visible(player, actor, zoom) ||
+                out FieldPoint actor, requireDrawn) ||
             !terrain.TryGround(actor, out FieldPoint ground, out _) || Math.Abs(ground.Z - actor.Z) >= 200 ||
             !memory.Dword(slotAddress, out uint liveSlot) || liveSlot != slot)
             return null;
         return ground;
     }
 
-    private void AddTimeCompressionPortals(List<FieldTarget> targets, FieldPoint player, WorldTerrain terrain, double zoom)
+    private void AddTimeCompressionPortals(List<FieldTarget> targets, WorldTerrain terrain)
     {
         // The native world script spawns four portal actors. Their field warp requires contact on foot.
         if (!TryReadWorldActorCount(out uint count)) return;
@@ -586,7 +584,6 @@ internal sealed class WorldReader
         {
             uint address = WorldActors + slot * WorldActorSize;
             if (!TryReadWorldActor(address, TimeCompressionPortal, TimeCompressionPortal, out FieldPoint portal) ||
-                player.PlanarDistance(portal) > 16000 || !Visible(player, portal, zoom) ||
                 !terrain.TryGround(portal, out FieldPoint approach, out _)) continue;
 
             targets.Add(new FieldTarget(800 + (int)slot, "Time compression portal", CueKind.Exit,
@@ -594,7 +591,7 @@ internal sealed class WorldReader
         }
     }
 
-    private FieldPoint? ReadMovingDestination(byte type, FieldPoint player, double zoom)
+    private FieldPoint? ReadMovingDestination(byte type, WorldTerrain terrain)
     {
         if (!TryReadWorldActorCount(out uint count))
             return null;
@@ -602,7 +599,7 @@ internal sealed class WorldReader
         {
             uint address = WorldActors + slot * WorldActorSize;
             if (TryReadWorldActor(address, type, type, out FieldPoint point) &&
-                player.PlanarDistance(point) <= 16000 && Visible(player, point, zoom))
+                terrain.IsResident(point))
                 return point;
         }
         return null;

@@ -270,8 +270,8 @@ internal sealed class GameNavigation
 
     internal static List<FieldTarget> Browse(FieldSnapshot frame, int category)
     {
-        if (category == StoryGroup) return StoryNavigation.Targets(frame);
-        return frame.Targets.Where(target => !target.StoryOnly && category switch
+        var choices = category == StoryGroup ? StoryNavigation.Targets(frame) :
+            frame.Targets.Where(target => !target.StoryOnly && category switch
             {
                 0 => true,
                 1 => target.Kind == CueKind.Exit,
@@ -282,6 +282,11 @@ internal sealed class GameNavigation
             .OrderBy(target => frame.Player.Position.Distance(target.Location.Position))
             .ThenBy(target => target.Id)
             .ToList();
+        // Nearby islands can be loaded too. Only offer routes the current mode
+        // of travel can follow. Run pathfinding on browse, not every game tick.
+        if (frame.Terrain != null)
+            choices.RemoveAll(t => frame.Terrain.FindRoute(frame.Player.Position, t) == null);
+        return choices;
     }
 
     private void Navigate(NavigationAction action, FieldSnapshot frame, MenuSpeech menus, bool controller)
@@ -300,6 +305,8 @@ internal sealed class GameNavigation
         if (action == NavigationAction.Open)
         {
             var target = SelectedTarget(frame);
+            if (target != null && frame.Terrain != null && frame.Terrain.FindRoute(frame.Player.Position, target) == null)
+                target = null;
             Speak("Navigation. " + Groups[group] + ". " + (target != null ? frame.SpokenLabel(target) + "." :
                 "Left and right for categories, up and down for targets. A to guide. X to auto-walk. B to stop."));
             return;
@@ -374,7 +381,7 @@ internal sealed class GameNavigation
             selected = -1;
             audio.Stop(BeaconVoice);
             if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
-            string scope = frame.Id == -2 ? "in view." : "in this room.";
+            string scope = frame.Id == -2 ? "in this part of the world map." : "in this room.";
             Speak((group == StoryGroup ? "No current story targets " : "No reachable targets ") + scope);
             return;
         }
@@ -466,8 +473,7 @@ internal sealed class GameNavigation
         if (now < (walking == null ? beaconDue : steerDue)) return;
         var route = frame.Terrain == null
             ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
-            : frame.Terrain.FindRoute(frame.Player.Position, target.Location.Position, target.Approach,
-                target.StopAtInteractionRange ? target.InteractionDistance : 0, target.Waypoints);
+            : frame.Terrain.FindRoute(frame.Player.Position, target);
         if (route == null)
         {
             EndWalk();

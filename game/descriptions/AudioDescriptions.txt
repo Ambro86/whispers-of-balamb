@@ -6,6 +6,8 @@ Hold LT (L2) while exploring a field or the world map. Prism reads the current c
 
 From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. Nearby sounds stay local. Some scenes and routes have no confirmed target.
 
+While traveling on the world map, browse in every direction without turning the camera. All targets and Exits include reachable entrances on terrain the game has loaded. Outside Balamb Garden before the exam, choose Story and press Page Down or hold LT and press D-pad Down to find Fire Cavern. As you travel, more terrain loads. Close the full-screen map to resume navigation.
+
 People uses names and descriptive roles. When several people have the same role, left and right refer to their positions on the screen.
 
 While holding LT, press A (Cross) to start the beacon for manual movement or B (Circle) to stop guidance. Release LT before browsing again. If you have not picked a target, A guides to the nearest available one in the category. Changing the category or browsing another target stops the old beacon.
