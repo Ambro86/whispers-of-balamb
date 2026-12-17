@@ -43,7 +43,7 @@ $launcher = Safe-Relative 'FFVIII_LAUNCHER.exe'
 $profile = Safe-Relative 'Reloaded-II\Apps\ffviii.exe\AppConfig.json'
 if ((Digest $gameExe) -ne 'D91B873C7A16B1C7DB1100CFD039D8D921F4D3632E6DD94EF0BA3913E1B18C9B' -or
     (Digest (Safe-Relative 'FFVIII_EFIGS.dll')) -ne 'B0097E4EDD96FA2C32745B04328939EB8D182C2E89121D51405BC486B13F9108') {
-    throw 'Choose the English Steam installation of Final Fantasy VIII Remastered, build 8131267. This copy is missing or unsupported.'
+    throw 'Choose the Steam installation with the shared English, French, German, Italian and Spanish engine of Final Fantasy VIII Remastered, build 8131267. This copy is missing or unsupported.'
 }
 $dotnet = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'dotnet'
 $dotnetExe = Join-Path $dotnet 'dotnet.exe'
@@ -72,6 +72,14 @@ foreach ($entry in $inventory.PSObject.Properties) {
     if ($old -eq $entry.Value -or ($old -and $prior[$key] -eq $old)) { continue }
     # A development installation can predate manager receipts. Only allow
     # exact previous build hashes at their original destinations.
+    $beta221 = @{
+        'Reloaded-II\Mods\ff8.accessibility.field\AudioDescriptions.txt' = '7551384B219B41F027CC90EDD880F946AD69FA9B5D6B99BAB1CE4378F29CCF1F'
+        'Reloaded-II\Mods\ff8.accessibility.field\ff8-access-options.dll' = 'C99D11793B323EDFF0BE577EB95954E2C378586D3B03B76F61EC3F163F6ABE90'
+        'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = '95D9336E244C85051104941BADAC9782487FC1362AFDD4193B038C6912AE2B57'
+        'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = '07B87838084C3655ECB28010AF144133DBAD1AD29C6E8196C28953F052619C55'
+        'WhispersOfBalamb\README.md' = 'F708F94A16636A647DE04B62324A11D8CFE906E530BAF408DED71FD3B10A714E'
+    }
+    if ($old -and $beta221[$key] -eq $old) { continue }
     $beta220 = @{
         'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = 'C3B64159F7BB1AFF100EAF963626F1D787AAA7848A5F727C009D681A2D38FD97'
         'Reloaded-II\Mods\ff8.accessibility.field\AudioDescriptions.txt' = '9C7C8EECA6861253F421D70347FDB3C11CD355C27B53FD8BAF68C54803EDFCF6'

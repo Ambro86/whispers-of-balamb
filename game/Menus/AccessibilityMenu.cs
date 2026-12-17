@@ -7,12 +7,12 @@ namespace Ff8.Accessibility.Menus;
 // Only Game Options' focused Accessibility button can issue an Open action.
 internal sealed class AccessibilityMenu
 {
-    private enum Row { Beacon, Notifications, People, Objects, Exits, Descriptions, Narration, Movies, Rooms, Battles, ResetRooms, ResetBattles, Back }
+    private enum Row { Beacon, Notifications, People, Objects, Exits, Descriptions, Narration, Movies, Rooms, Battles, ResetRooms, ResetBattles, Language, Back }
     private static readonly string[] Names =
     {
         "Beacon volume", "Notifications volume", "NPC volume", "Object volume", "Nearby exit volume",
         "Audio descriptions", "Description volume", "Movie descriptions", "Room descriptions", "Battle descriptions",
-        "Reset room descriptions", "Reset battle descriptions", "Back to Game Options"
+        "Reset room descriptions", "Reset battle descriptions", "Speech language", "Back to Game Options"
     };
     private readonly AccessibilityAudio audio;
     private readonly LauncherSpeech speech;
@@ -141,6 +141,8 @@ internal sealed class AccessibilityMenu
             Row.Movies => p with { Movies = up },
             Row.Rooms => p with { Rooms = up },
             Row.Battles => p with { Battles = up },
+            Row.Language => p with { SpeechLanguage = (p.SpeechLanguage + (up ? 1 : -1) +
+                SpeechCatalog.Codes.Length) % SpeechCatalog.Codes.Length },
             _ => p
         };
         bool saved = p == next || audio.Change(next);
@@ -166,6 +168,7 @@ internal sealed class AccessibilityMenu
             Row.ResetRooms or Row.ResetBattles when row == which && armedUntil != 0 => "Confirm again",
             Row.ResetRooms => audio.Count(DescriptionKind.Room) + " heard",
             Row.ResetBattles => audio.Count(DescriptionKind.Battle) + " heard",
+            Row.Language => SpeechCatalog.Names[p.SpeechLanguage],
             _ => "Confirm"
         };
     }
@@ -189,7 +192,12 @@ internal sealed class AccessibilityMenu
         retry = now;
         string[] values = new string[Names.Length];
         for (int i = 0; i < values.Length; i++) values[i] = Value((Row)i);
-        panel.Show(Names, values, (int)row, armedUntil != 0);
+        if (audio.Speech?.Translated == true)
+        {
+            var names = Array.ConvertAll(Names, audio.Speech.Translate);
+            panel.Show(names, Array.ConvertAll(values, audio.Speech.Translate), (int)row, armedUntil != 0);
+        }
+        else panel.Show(Names, values, (int)row, armedUntil != 0);
     }
 }
 

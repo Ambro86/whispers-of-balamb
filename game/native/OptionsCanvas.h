@@ -5,9 +5,9 @@
 #include <cstring>
 
 namespace {
-constexpr int PageWidth = 1440, PageHeight = 968, RowCount = 13;
+constexpr int PageWidth = 1440, PageHeight = 968, RowCount = 14;
 struct Page {
-    char lines[1024];
+    char lines[4096];
     int selected;
     bool armed;
     unsigned revision;
@@ -52,7 +52,9 @@ public:
         auto previous = SelectObject(dc, font);
         SetTextColor(dc, color);
         RECT rc{x,y,end,y+h};
-        DrawTextA(dc, line, -1, &rc, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | (right ? DT_RIGHT : DT_LEFT));
+        wchar_t unicode[1024]{};
+        MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,line,-1,unicode,1024);
+        DrawTextW(dc, unicode, -1, &rc, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | (right ? DT_RIGHT : DT_LEFT));
         SelectObject(dc, previous);
         if (font) DeleteObject(font);
     }
@@ -67,8 +69,8 @@ public:
         fill(0,108,width,2,RGB(180,180,180));
         text("?",65,48,102,58,43,false,RGB(255,255,255),FW_SEMIBOLD);
         const char* help = page.armed ? "Confirm again to reset across saves. Back cancels." :
-            page.selected == 12 ? "Confirm to return to Game Options." :
-            page.selected >= 10 ? "Confirm to replay these descriptions on the next visit." :
+            page.selected == RowCount-1 ? "Confirm to return to Game Options." :
+            page.selected == 10 || page.selected == 11 ? "Confirm to replay these descriptions on the next visit." :
             "Up / Down to move.   Left / Right to adjust.   Back to return.";
         text(help,110,48,1400,58,31);
         text("Accessibility",52,120,1370,60,40,false,RGB(255,255,255),FW_SEMIBOLD);
@@ -79,7 +81,7 @@ public:
             *value++ = 0;
             char* next = strchr(value, '\n');
             if (next) *next++ = 0;
-            int y = 192 + i * 59;
+            int y = 183 + i * 55;
             bool selected = i == page.selected;
             if (selected) {
                 fill(48,y,1344,55,RGB(245,223,218));
@@ -88,7 +90,7 @@ public:
             } else fill(48,y+54,1344,1,RGB(67,66,69));
             text(line,82,y,970,54,32);
             text(value,970,y,1310,54,32,true,selected ? RGB(255,255,255) : RGB(224,224,225));
-            if (selected && i < 10) {
+            if (selected && (i < 10 || i == 12)) {
                 text("<",995,y,1040,54,32);
                 text(">",1340,y,1380,54,32);
             }

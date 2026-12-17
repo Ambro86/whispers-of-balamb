@@ -33,6 +33,7 @@ internal sealed class AudioDescriptions
     private readonly byte[] camera = new byte[52];
     private readonly HashSet<string> bad = new();
     private string track, movie;
+    private string language;
     private DescriptionClip[] cues;
     private DescriptionClip live;
     private Task<short[]> pending;
@@ -112,9 +113,13 @@ internal sealed class AudioDescriptions
     internal void Play(long now, DescriptionKind kind, string target, int ms, bool busy)
     {
         bool timed = kind == DescriptionKind.Movie;
-        if (track != target || category != kind || revision != audio.Revision(kind))
+        if (track != target || category != kind || revision != audio.Revision(kind) || language != audio.Speech?.Language)
         {
+            bool sameMovie = timed && track == target;
+            int consumed = sameMovie ? next : 0;
             ClearTrack();
+            next = consumed;
+            language = audio.Speech?.Language;
             track = target;
             category = kind;
             revision = audio.Revision(kind);
@@ -153,6 +158,18 @@ internal sealed class AudioDescriptions
                 continue;
             }
             if (timed && ms + 1200 < cue.Start) return;
+            if (audio.Speech?.Translated == true)
+            {
+                if (busy || now < settled || timed && ms < cue.Start) return;
+                if (!audio.Speech.Describe(cue.Id))
+                {
+                    settled = now + 250;
+                    return;
+                }
+                next++;
+                if (!timed) audio.Finished(kind, cue.Id, revision);
+                return;
+            }
             pending ??= bank.Read(cue);
             if (busy || now < settled || !pending.IsCompleted || (timed && ms < cue.Start)) return;
             short[] buffer = pending.IsCompletedSuccessfully ? pending.Result : null;

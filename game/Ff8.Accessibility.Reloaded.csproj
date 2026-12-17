@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Host\**\*.cs" />
+    <EmbeddedResource Include="Translations\*.json" LogicalName="Whispers.%(Filename).json" />
     <PackageReference Include="Reloaded.Mod.Interfaces" Version="2.5.0" ExcludeAssets="runtime" />
     <PackageReference Include="NAudio.WinMM" Version="2.3.0" />
     <Compile Include="..\launcher\Runtime\ISpeechOutput.cs" Link="Speech\ISpeechOutput.cs" />

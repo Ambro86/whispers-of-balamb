@@ -24,14 +24,14 @@ if(FF8_MINHOOK_SOURCE)
     target_include_directories(ff8-menu-capture PRIVATE "${FF8_MINHOOK_SOURCE}/include")
     target_compile_features(ff8-menu-capture PRIVATE cxx_std_17)
     set_property(TARGET ff8-menu-capture PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
-    add_library(ff8-access-options SHARED Options.cpp NavigationPad.cpp Options.def
+    add_library(ff8-access-options SHARED Options.cpp NavigationPad.cpp SonyReader.cpp Options.def
         "${FF8_MINHOOK_SOURCE}/src/buffer.c"
         "${FF8_MINHOOK_SOURCE}/src/hook.c"
         "${FF8_MINHOOK_SOURCE}/src/trampoline.c"
         "${FF8_MINHOOK_SOURCE}/src/hde/hde32.c")
     target_include_directories(ff8-access-options PRIVATE "${FF8_MINHOOK_SOURCE}/include")
     target_compile_features(ff8-access-options PRIVATE cxx_std_17)
-    target_link_libraries(ff8-access-options PRIVATE opengl32 gdi32 user32)
+    target_link_libraries(ff8-access-options PRIVATE opengl32 gdi32 user32 setupapi hid)
     set_property(TARGET ff8-access-options PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
 endif()
 

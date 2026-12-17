@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.221 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, build 8131267.
+Version 0.1.222 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.221/WhispersOfBalamb-v0.1.221-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.221) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.222/WhispersOfBalamb-v0.1.222-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.222) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -28,7 +28,17 @@ Start your screen reader, then start the game normally from Steam. Use Tab and S
 
 Press Escape for the System Menu, open Game Options and move to **Accessibility** at the bottom. Use Confirm and Back as usual. Up and Down select an option. Left and Right change it. Adjust beacon and notification volumes, turn descriptions on or off, or reset room and enemy descriptions. Confirm a reset twice within 15 seconds.
 
+## Speech language and audio descriptions
+
+Open **Game Options → Accessibility → Speech language**. From the top, press Up twice. Use Left or Right to choose **Game language**, English, Français, Italiano, Deutsch, Español or 日本語. The change applies immediately. Game language follows the launcher setting when the mod starts.
+
+For **Japanese speech**, keep the game itself on one of the five shared-engine languages and choose **日本語** inside Accessibility. The separate Japanese engine is unsupported. Changing speech leaves game dialogue in the original game language. Some prompts can still contain English. These beta translations are machine-assisted and need feedback from fluent players.
+
+English keeps the recorded descriptions. The other five speech choices send translated movie, credits, room and battle descriptions through Prism. Set the reading voice, speed and speech volume in your screen reader. Long lines may overlap or be interrupted by dialogue. Each language has its own room and battle history.
+
 ## Navigation
+
+DualSense and DualSense Edge can use the direct USB or Bluetooth navigation path or an Xbox layout through Steam Input. With the latter, you may hear Xbox prompts. Direct support covers mod controls. If ordinary movement or game buttons do not work, enable Steam Input. Physical DualSense testing is still needed.
 
 From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. Nearby sounds stay local. Story may be empty when no route is confirmed.
 
@@ -50,7 +60,7 @@ With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left
 
 ## Beta coverage
 
-The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per installation until reset. More rooms, battles, routes and menu states need player testing.
+The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
 
 For controller reports, include your controller model, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version and the first controller navigation command.
 

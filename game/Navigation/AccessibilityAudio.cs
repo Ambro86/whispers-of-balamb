@@ -10,6 +10,7 @@ internal enum DescriptionKind { Movie, Room, Battle }
 
 internal sealed record AudioPreferences
 {
+    public int SpeechLanguage { get; init; }
     public int Beacon { get; init; } = 100;
     public int Notifications { get; init; } = 100;
     public int People { get; init; } = 100;
@@ -35,7 +36,7 @@ internal sealed record AudioPreferences
 
     internal bool Valid => Beacon is >= 0 and <= 100 && Notifications is >= 0 and <= 100 &&
         People is >= 0 and <= 100 && Objects is >= 0 and <= 100 && Exits is >= 0 and <= 100 &&
-        Narration is >= 0 and <= 200;
+        Narration is >= 0 and <= 200 && SpeechLanguage >= 0 && SpeechLanguage < SpeechCatalog.Codes.Length;
 }
 
 // Files live beside this mod, never inside a save, the Steam cloud or the game's config.
@@ -46,6 +47,12 @@ internal sealed class AccessibilityAudio
     private readonly Action<string> log;
     private AudioPreferences values;
     internal AudioPreferences Values => Volatile.Read(ref values);
+    internal SpeechCatalog Speech { get; private set; }
+    internal void AttachSpeech(SpeechCatalog speech)
+    {
+        Speech = speech;
+        if (speech.Translated) LoadHistory();
+    }
     private readonly Dictionary<DescriptionKind, HashSet<string>> heard = new();
     private readonly HashSet<string> unreadable = new();
     private const string Settings = "audio-settings.json";
@@ -55,6 +62,11 @@ internal sealed class AccessibilityAudio
         this.directory = directory;
         this.log = log;
         values = Load<AudioPreferences>(Settings, v => v.Valid);
+        LoadHistory();
+    }
+
+    private void LoadHistory()
+    {
         foreach (var category in new[] { DescriptionKind.Room, DescriptionKind.Battle })
             heard[category] = Load<HashSet<string>>(FileName(category), s => s.Count < 30000 && !s.Contains(null));
     }
@@ -104,16 +116,31 @@ internal sealed class AccessibilityAudio
     {
         if (!next.Valid) return false;
         bool saved = Save(Settings, next);
+        if (Speech != null && values.SpeechLanguage != next.SpeechLanguage)
+        {
+            string previous = Speech.Language;
+            Speech.Select(next.SpeechLanguage);
+            if (previous != Speech.Language)
+            {
+                roomsRevision++;
+                battlesRevision++;
+                LoadHistory();
+            }
+        }
         Volatile.Write(ref values, next);
         return saved;
     }
 
-    private static string FileName(DescriptionKind kind) => kind switch
+    private string FileName(DescriptionKind kind)
     {
-        DescriptionKind.Room => "rooms-heard.json",
-        DescriptionKind.Battle => "battles-heard.json",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
-    };
+        string prefix = kind switch
+        {
+            DescriptionKind.Room => "rooms-heard",
+            DescriptionKind.Battle => "battles-heard",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        return prefix + (Speech?.Translated == true ? "." + Speech.Language : "") + ".json";
+    }
 
     internal bool Heard(DescriptionKind kind, string id) =>
         heard.TryGetValue(kind, out var set) && set.Contains(id);

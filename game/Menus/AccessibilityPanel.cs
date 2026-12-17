@@ -20,7 +20,7 @@ internal sealed class AccessibilityPanel : IDisposable, IOptionsPage
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Start(IntPtr engine);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate OptionAction Read(uint owner);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Publish(
-        [MarshalAs(UnmanagedType.LPStr)] string lines, int selection, int armed);
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string lines, int selection, int armed);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void End();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Status();
 

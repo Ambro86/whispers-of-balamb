@@ -1,6 +1,14 @@
 Whispers of Balamb for Final Fantasy VIII Remastered
 
+Speech language
+
+Open Game Options, Accessibility, then go up twice from Beacon volume to Speech language. Use Left or Right to choose Game language, English, Français, Italiano, Deutsch, Español or 日本語. Game language follows the launcher on the shared English, French, German, Italian and Spanish game engine. For Japanese speech, keep the game on one of those five languages and select 日本語 here. The separate Japanese game executable is unsupported. Game dialogue stays in the language of the game. Some mod phrases may remain in English or need translation corrections.
+
+English uses the original voice recordings. Other languages send translated movie, credits, room and battle descriptions to your screen reader through Prism. Choose a suitable voice in your screen reader and use its rate and volume controls. Room and battle replay history is separate for each language.
+
 Controller navigation
+
+DualSense and DualSense Edge support direct USB and Bluetooth input. Hold L2 and use D-pad Left or Right for categories, Up or Down for targets, Cross for guidance, Square for auto-walk and Circle to stop. In battle hold L2, press Left or Right to choose a party member, Up for HP or Down for status. Steam Input can also map these to the Xbox controls described below. On a direct connection, navigation support does not remap the rest of the game's controls.
 
 Hold LT (L2) while exploring a field or the world map. Prism reads the current category and selection. Use D-pad Left and Right to change categories, and Up and Down to browse targets. Hold a direction to repeat. The categories are All targets, Exits, People, Objects and Story.
 

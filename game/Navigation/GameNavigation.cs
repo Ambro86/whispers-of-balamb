@@ -82,7 +82,9 @@ internal sealed class GameNavigation
             using (var pad = capture == null || speaker == null ? null : NavigationPad.Attach(directory, memory.EngineBase, log))
             {
                 log("Field navigation attached to FFVIII process " + game.Id + ".");
-                var priority = new SpeechPriority(speaker);
+                var catalog = new SpeechCatalog(speaker, log, SpeechCatalog.ReadGameLanguage(), options.Values.SpeechLanguage);
+                options.AttachSpeech(catalog);
+                var priority = new SpeechPriority(catalog);
                 var speech = new LauncherSpeech(priority, log);
                 var bank = DescriptionBank.TryLoad(directory, log);
                 var descriptions = bank != null && audio != null && capture != null
@@ -120,7 +122,7 @@ internal sealed class GameNavigation
                         if (!focused) menus?.Clear();
                     }
                     descriptions?.Tick(now, focused && HasFocus(), menus.SettingsVisible, menus.InField,
-                        room, menus.VisibleEnemy, priority.Busy);
+                        room, catalog.EnemyKey(menus.VisibleEnemy), priority.Busy);
                     int interval = run?.walking != null || menus?.NeedsFastPolling == true ? 8 : descriptions?.InMovie == true ? 22 :
                         menu || run?.hasControl == true ? 38 : 75;
                     stop.WaitHandle.WaitOne(interval);
@@ -295,7 +297,7 @@ internal sealed class GameNavigation
         if (controller && action == NavigationAction.Open && !loggedPadOpen)
         {
             loggedPadOpen = true;
-            log("Controller navigation opened with LT.");
+            log(pad.DualSense ? "Direct DualSense navigation opened with L2." : "Controller navigation opened with LT.");
         }
         else if (controller && action != NavigationAction.Open && !loggedPadCommand)
         {
@@ -308,6 +310,7 @@ internal sealed class GameNavigation
             if (target != null && frame.Terrain != null && frame.Terrain.FindRoute(frame.Player.Position, target) == null)
                 target = null;
             Speak("Navigation. " + Groups[group] + ". " + (target != null ? frame.SpokenLabel(target) + "." :
+                pad.DualSense ? "Left and right for categories, up and down for targets. Cross to guide. Square to auto-walk. Circle to stop." :
                 "Left and right for categories, up and down for targets. A to guide. X to auto-walk. B to stop."));
             return;
         }
@@ -334,7 +337,7 @@ internal sealed class GameNavigation
                 Speak(selected < 0 ? "Select a target first." : "Target unavailable.");
                 return;
             }
-            pad.Halt();
+            pad.Halt(controller && pad.DualSense);
             walking = new AutoWalk();
             guiding = true;
             routeBlocked = false;

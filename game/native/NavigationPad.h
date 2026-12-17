@@ -71,8 +71,15 @@ public:
     int available(Time now) const {
         return now-published < freshness ? context : 0;
     }
+    // Announcing the menu can briefly delay the next scene publication.
+    // Keep a chord we already own from leaking a direction to movement.
+    // Only fresh presses can be delivered, and walking keeps its own timeout.
+    int controlScene(Time now) const {
+        if (owner>=0 && context!=battleScene && now-published<900) return context;
+        return available(now);
+    }
     Command read(int scene,Time now) {
-        if (!scene || scene!=context || now-published>=freshness) invalidate();
+        if (!scene || scene!=controlScene(now)) invalidate();
         context=scene;
         published=now;
         while (count) {
@@ -103,7 +110,7 @@ public:
         d.previous=buttons;
         d.trigger=held;
         d.withheld &= buttons;
-        if (!playable || !available(now)) invalidate();
+        if (!playable || !controlScene(now)) invalidate();
         const int slot=static_cast<int>(index);
         const bool party=context==battleScene;
         const Bits reserved=party ? directions : own;
@@ -114,7 +121,7 @@ public:
         }
         // The player can hold LT through the handoff to the first turn.
         // A NEW direction after the HUD appears is also a party request.
-        if (context && owner<0 && (newlyHeld || (party && freshArrow)) && !nativeChord) {
+        if (available(now) && owner<0 && (newlyHeld || (party && freshArrow)) && !nativeChord) {
             owner=slot;
             firstPress=now;
         }

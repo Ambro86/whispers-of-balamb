@@ -5,6 +5,10 @@
 #include <cstdlib>
 #include "NavigationPad.h"
 #include "WalkInput.h"
+#include "DualSense.h"
+
+void startSonyReader();
+void stopSonyReader();
 
 namespace {
 using namespace ff8nav;
@@ -12,6 +16,8 @@ using ReadState = DWORD (WINAPI*)(DWORD,XINPUT_STATE*);
 static_assert(sizeof(void*)==4);
 SRWLOCK lock=SRWLOCK_INIT;
 Pad pad;
+SonyNavigation sony;
+bool directWalking=false;
 ReadState original=nullptr;
 using ReadKeys = void (__thiscall*)(void*,BYTE*);
 ReadKeys originalKeys=nullptr;
@@ -100,8 +106,9 @@ DWORD WINAPI filtered(DWORD index,XINPUT_STATE* state) {
         else {
             auto& input=state->Gamepad;
             DWORD now=GetTickCount();
+            sony.xinput(input.bLeftTrigger,now);
             input.wButtons=pad.filter(index,input.wButtons,input.bLeftTrigger,input.bRightTrigger,
-                canBrowse(pad.available(now)),now);
+                canBrowse(pad.controlScene(now)),now);
             if (walk.active() && (input.wButtons || input.bRightTrigger>=48 ||
                 abs(int(input.sThumbLX))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
                 abs(int(input.sThumbLY))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)) walk.cancel();
@@ -118,6 +125,17 @@ bool replace(void* volatile* slot,void* expected,void* replacement) {
     VirtualProtect(const_cast<void**>(slot),sizeof(void*),protection,&ignored);
     return prior==expected;
 }
+}
+
+void sonySample(const ff8nav::SonyInput* input) {
+    AcquireSRWLockExclusive(&lock);
+    if (enabled) {
+        if (!input) {
+            sony.reset();
+            if (directWalking) walk.cancel();
+        } else if (sony.sample(*input,GetTickCount()) && walk.active()) walk.cancel();
+    }
+    ReleaseSRWLockExclusive(&lock);
 }
 
 extern "C" int __cdecl NavigationPadStart(HMODULE engine) {
@@ -141,6 +159,7 @@ extern "C" int __cdecl NavigationPadStart(HMODULE engine) {
     imported=slot;
     AcquireSRWLockExclusive(&lock);
     pad={};
+    sony.reset();
     walk={};
     enabled=replace(imported,reinterpret_cast<void*>(original),reinterpret_cast<void*>(&filtered));
     auto keys=reinterpret_cast<void**>(base+0x16a3550);
@@ -149,6 +168,7 @@ extern "C" int __cdecl NavigationPadStart(HMODULE engine) {
     if (enabled && !memcmp(base+0x1602b40,prefix,sizeof(prefix)) &&
         replace(keys,reinterpret_cast<void*>(originalKeys),reinterpret_cast<void*>(&walking))) keySlot=keys;
     ReleaseSRWLockExclusive(&lock);
+    if (enabled) startSonyReader();
     return enabled ? 0 : -4;
 }
 
@@ -157,16 +177,21 @@ extern "C" int __cdecl NavigationPadRead(int scene) {
     DWORD now=GetTickCount();
     walk.check(scene,now);
     auto result=pad.read(scene,now);
+    const auto raw=sony.read(scene,now);
+    const bool direct=result==Command::None && raw!=Command::None;
+    if (direct) result=raw;
     if (result!=Command::None && result!=Command::Open) walk.cancel();
     ReleaseSRWLockExclusive(&lock);
-    return static_cast<int>(result);
+    return static_cast<int>(result) | (direct ? 0x100 : 0);
 }
 
 extern "C" int __cdecl NavigationWalk(int scene,int mask) {
     AcquireSRWLockExclusive(&lock);
     DWORD now=GetTickCount();
     int result=-1;
-    if (!scene && !mask) walk={};
+    // Reset the previous route and record the initiating input, including
+    // keyboard starts that do not pass through NavigationPadRead.
+    if (!scene && (mask==0 || mask==-1)) { walk={}; directWalking=mask==-1; }
     else if (enabled && keySlot && *keySlot==reinterpret_cast<void*>(&walking)) {
         if (scene==pad.available(now) && canWalk(scene)) result=walk.drive(scene,mask,now);
         else { walk.cancel(-2); result=-2; }
@@ -176,6 +201,7 @@ extern "C" int __cdecl NavigationWalk(int scene,int mask) {
 }
 
 extern "C" void __cdecl NavigationPadStop() {
+    stopSonyReader();
     AcquireSRWLockExclusive(&lock);
     if (enabled) {
         enabled=false;

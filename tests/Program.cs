@@ -8,5 +8,6 @@ void Check(bool passed, string description)
 }
 AutoWalkChecks.Run(Check);
 StoryChecks.Run(Check);
+LanguageChecks.Run(Check);
 BattlePartyChecks.Run(Check);
 Console.WriteLine($"{count} checks passed.");

@@ -15,7 +15,7 @@ internal enum NavigationAction
 internal sealed class NavigationPad : IDisposable
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Start(IntPtr engine);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate NavigationAction Read(int scene);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(int scene);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Stop();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Walk(int scene, int directions);
     private readonly Walk walk;
@@ -48,10 +48,16 @@ internal sealed class NavigationPad : IDisposable
         }
     }
 
-    internal NavigationAction Next(int scene) => read(scene);
-    internal NavigationAction NextPartyAction() => read(-3);
+    internal bool DualSense { get; private set; }
+    internal NavigationAction Next(int scene)
+    {
+        int code = read(scene);
+        if (code != 0) DualSense = (code & 0x100) != 0;
+        return (NavigationAction)(code & 0xff);
+    }
+    internal NavigationAction NextPartyAction() => Next(-3);
     internal int Drive(int scene, int directions) => walk(scene, directions);
-    internal void Halt() => walk(0, 0);
+    internal void Halt(bool startingDirect = false) => walk(0, startingDirect ? -1 : 0);
     internal void Suspend() => read(0);
     public void Dispose() => stop();
 }

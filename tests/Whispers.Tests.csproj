@@ -7,6 +7,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\game\Translations\*.json" LogicalName="Whispers.%(Filename).json" />
     <Compile Include="..\game\Navigation\*.cs" />
     <Compile Include="..\game\Menus\*.cs" />
     <Compile Include="..\launcher\Runtime\ISpeechOutput.cs" />

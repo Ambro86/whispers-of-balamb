@@ -1,5 +1,6 @@
 #include "../NavigationPad.h"
 #include "../WalkInput.h"
+#include "../DualSense.h"
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -20,6 +21,77 @@ static Pad ready(int scene=field, T now=0) {
 }
 
 int main() {
+    using namespace ff8nav;
+    for (int scene : {field,world}) {
+        auto p=ready(scene);
+        p.filter(0,0,255,0,true,5);
+        p.filter(0,0,255,0,true,161);
+        CHECK(p.read(scene,170)==C::Open);
+        CHECK(!p.available(510) && p.controlScene(510)==scene);
+        CHECK(p.filter(0,down,255,0,true,520)==0);
+        CHECK(p.read(scene,560)==C::NextTarget);
+        CHECK(p.filter(0,0,255,0,true,580)==0);
+        CHECK(p.filter(0,b,255,0,true,910)==0);
+        CHECK(p.read(scene,1230)==C::None); // discard stale event
+        CHECK(p.filter(0,0,255,0,true,1240)==0);
+        CHECK(p.filter(0,left,255,0,false,1580)==left); // game menu wins
+        CHECK(!p.controlScene(1581));
+        p=ready(scene);
+        p.filter(0,0,255,0,true,20);
+        CHECK(!p.controlScene(901) && p.filter(0,right,255,0,true,902)==right);
+    }
+    CHECK(sonyDevice(0x054c,0x0ce6) && sonyDevice(0x054c,0x0df2));
+    CHECK(!sonyDevice(0x054c,0x05c4) && !sonyDevice(0x045e,0x0ce6));
+    SonyInput input{};
+    std::uint8_t packet[78]{};
+    CHECK(!decodeSony(nullptr,78,input) && !decodeSony(packet,78,input));
+    for (int mode : {0,1,2,3}) {
+        const unsigned size=mode==0 ? 64 : mode==1 ? 10 : 78;
+        const int base=mode==3 ? 2 : 1;
+        const bool basic=mode==1 || mode==2;
+        const int hat=base+(basic ? 4 : 7);
+        const int triggers=base+(basic ? 7 : 4);
+        for (auto& v:packet) v=0;
+        packet[0]=mode==3 ? 0x31 : 1;
+        packet[base]=packet[base+1]=128;
+        CHECK(!decodeSony(packet,9,input));
+        for (int scene : {world,field,battleScene}) {
+            const unsigned keys[]={6,2,0,4,0x28,0x18,0x48};
+            const C actions[]={C::PreviousCategory,C::NextCategory,C::PreviousTarget,C::NextTarget,C::Guide,C::AutoWalk,C::Stop};
+            const C battle[]={C::PreviousMember,C::NextMember,C::Health,C::Status};
+            for (int i=0;i<(scene==battleScene ? 4 : 7);++i) {
+                SonyNavigation direct;
+                direct.read(scene,900);
+                packet[hat]=8;
+                packet[triggers]=0;
+                CHECK(decodeSony(packet,size,input) && !direct.sample(input,905));
+                packet[triggers]=255;
+                packet[hat]=static_cast<std::uint8_t>(keys[i]);
+                CHECK(decodeSony(packet,size,input) && !direct.sample(input,915));
+                CHECK(direct.read(scene,940)==C::None);
+                CHECK(direct.read(scene,992)==(scene==battleScene ? battle[i] : actions[i]));
+                CHECK(direct.read(scene,997)==C::None);
+                direct.reset();
+                CHECK(!direct.connected(998));
+            }
+        }
+        SonyNavigation direct;
+        direct.read(field,1000);
+        direct.sample({},1001);
+        direct.sample({up,255,0,false},1010);
+        direct.xinput(255,1020);
+        CHECK(direct.read(field,1120)==C::None);
+        direct.reset();
+        direct.read(battleScene,2000);
+        direct.sample({},2001);
+        direct.sample({0,255,255,false},2010);
+        CHECK(direct.read(battleScene,2250)==C::None);
+        CHECK(direct.sample({0,0,0,true},2260));
+        CHECK(direct.read(0,2290)==C::None);
+        CHECK(direct.read(field,2700)==C::None);
+        packet[hat]=15;
+        CHECK(!decodeSony(packet,size,input));
+    }
     const struct { Buttons button; C command; } bindings[] = {
         {left,C::PreviousCategory}, {right,C::NextCategory},
         {up,C::PreviousTarget}, {down,C::NextTarget}, {a,C::Guide}, {b,C::Stop}, {0x4000,C::AutoWalk}
