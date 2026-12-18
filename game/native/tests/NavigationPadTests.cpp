@@ -44,21 +44,56 @@ int main() {
     CHECK(sonyDevice(0x054c,0x05c4) && sonyDevice(0x054c,0x09cc) && sonyDevice(0x054c,0x0ba0));
     CHECK(!sonyDevice(0x045e,0x0ce6) && !sonyDevice(0x054c,0x0268) && !sonyDevice(0x1234,0x05c4));
     SonyInput input{};
-    std::uint8_t packet[78]{};
+    std::uint8_t packet[547]{};
     CHECK(!decodeSony(nullptr,78,input,0x0ce6) && !decodeSony(packet,78,input,0x05c4));
     packet[0]=1;
     packet[31]=4;
     CHECK(!decodeSony(packet,64,input,0x0ba0));
-    for (unsigned product : {0x05c4,0x09cc,0x0ba0,0x0ce6,0x0df2}) for (int mode : {0,1,2,3}) {
+    // Windows pads both the ten-byte basic report and the extended reports
+    // to the DualShock 4 collection's maximum input size.
+    packet[5]=2;
+    packet[8]=255;
+    CHECK(decodeSony(packet,547,input,0x09cc) && input.left==255 && input.buttons==right);
+    CHECK(!decodeSony(packet,547,input,0x0ce6));
+    static_assert(maxSonyReport==sizeof(packet));
+    for (unsigned pid : {0x05c4,0x09cc}) {
+        CHECK(sonyReportSize(pid,547) && !sonyReportSize(pid,548) && !sonyReportSize(pid,77));
+        for (unsigned id=0x11;id<=0x19;++id) {
+            std::uint8_t wireless[547]={};
+            wireless[0]=static_cast<std::uint8_t>(id);
+            wireless[3]=wireless[4]=128;
+            wireless[7]=6;
+            wireless[10]=255;
+            CHECK(!decodeSony(wireless,547,input,pid)); // No HID data in this frame
+            wireless[1]=0x80;
+            for (unsigned length : {78,142,547}) {
+                CHECK(decodeSony(wireless,length,input,pid));
+                CHECK(input.buttons==left && input.left==255 && !input.right && !input.moving);
+                CHECK(input.report==((4u<<16)|(id<<10)|length));
+            }
+            CHECK(!decodeSony(wireless,64,input,pid) && !decodeSony(wireless,548,input,pid));
+        }
+        for (unsigned id : {0x10,0x1a,0x31}) {
+            std::uint8_t bad[547]={};
+            bad[0]=static_cast<std::uint8_t>(id);
+            bad[1]=0xc0;
+            CHECK(!decodeSony(bad,547,input,pid));
+        }
+    }
+    CHECK(!sonyReportSize(0x0ba0,547) && !sonyReportSize(0x0df2,547));
+    for (unsigned product : {0x05c4,0x09cc,0x0ba0,0x0ce6,0x0df2}) for (int mode : {0,1,2,3,4,5}) {
         if (product==0x0ba0 && mode!=0) continue;
         const bool ps4=product!=0x0ce6 && product!=0x0df2;
-        const unsigned size=mode==0 ? 64 : mode==1 ? 10 : 78;
-        const int base=mode==3 ? (ps4 ? 3 : 2) : 1;
+        if (!ps4 && mode>=4) continue;
+        const unsigned size=mode==0 ? 64 : mode==1 ? 10 : mode>=4 ? 547 : 78;
+        const bool enhanced=mode==3 || mode==5;
+        const int base=enhanced ? (ps4 ? 3 : 2) : 1;
         const bool basic=ps4 || mode==1 || mode==2;
         const int hat=base+(basic ? 4 : 7);
         const int triggers=base+(basic ? 7 : 4);
         for (auto& v:packet) v=0;
-        packet[0]=mode==3 ? (ps4 ? 0x11 : 0x31) : 1;
+        packet[0]=enhanced ? (ps4 ? 0x11 : 0x31) : 1;
+        if (ps4 && enhanced) packet[1]=0xc0;
         if (mode==3) CHECK(!decodeSony(packet,size,input,ps4 ? 0x0ce6 : 0x05c4));
         if (ps4) packet[hat+2]=0xfc; // high bits cycle even with no extra buttons held
         packet[base]=packet[base+1]=128;
@@ -104,6 +139,91 @@ int main() {
         {left,C::PreviousCategory}, {right,C::NextCategory},
         {up,C::PreviousTarget}, {down,C::NextTarget}, {a,C::Guide}, {b,C::Stop}, {0x4000,C::AutoWalk}
     };
+    for (int scene : {field,world,battleScene}) for (auto key : bindings) {
+        SonyNavigation raw;
+        auto p=ready(scene,1000);
+        raw.read(scene,1000);
+        raw.sample({},1001);
+        raw.sample({0,255},1010);
+        const bool owned=scene!=battleScene || key.button<=8;
+        // A translated direction can arrive one frame before the HID hat.
+        auto duplicate=[&](Buttons bits,T now){
+            raw.xinput(0,now);
+            return p.filter(0,bits,0,0,true,now,raw.mirror(scene,now));
+        };
+        CHECK(duplicate(key.button,1011)==(owned ? 0 : key.button));
+        raw.sample({key.button,255},1012);
+        CHECK(duplicate(key.button,1013)==(owned ? 0 : key.button));
+        CHECK(p.read(scene,1100)==C::None);
+        auto result=raw.read(scene,1100);
+        if (scene!=battleScene) CHECK(result==key.command);
+        else CHECK(owned ? result!=C::None : result==C::None);
+        CHECK(raw.read(scene,1101)==C::None);
+        CHECK(raw.captured(scene,1102)==(owned ? key.button : 0));
+        raw.sample({key.button,0},1103); // release L2 first
+        CHECK(duplicate(key.button,1104)==(owned ? 0 : key.button));
+        raw.sample({},1105);
+        CHECK(duplicate(key.button,1106)==(owned ? 0 : key.button));
+        CHECK(duplicate(0,1107)==0);
+        CHECK(duplicate(key.button,1108)==key.button); // next physical press
+        CHECK(!raw.mirror(scene,1109) && !p.captured(scene,1109));
+    }
+    for (int scene : {field,world,battleScene}) {
+        SonyNavigation raw;
+        raw.read(scene,100);
+        raw.sample({},101);
+        raw.sample({up,255},102);
+        CHECK(raw.mirror(scene,103)&up);
+        CHECK(raw.captured(scene,103)==up);
+        CHECK(!raw.mirror(0,104) && !raw.mirror(753,104));
+        short x=0,y=32767;
+        raw.removeStickCopy(up,105,x,y);
+        CHECK(y==0 && x==0);
+        y=28000;
+        raw.removeStickCopy(up,105,x,y);
+        CHECK(y==28000);
+        raw.sample({up,255,0,true},106);
+        y=32767;
+        raw.removeStickCopy(up,107,x,y);
+        CHECK(y==32767);
+        raw.sample({up,255,0,false},108);
+        raw.removeStickCopy(down,109,x,y);
+        CHECK(y==32767);
+        CHECK(!raw.mirror(scene,458) && !raw.captured(scene,458));
+        raw.reset();
+        CHECK(!raw.mirror(scene,459));
+    }
+    for (unsigned hat=1;hat<=15;++hat) {
+        for (unsigned stick : {0,1,2,4,8,9}) {
+            std::uint8_t keys[256];
+            for(auto& k:keys) k=0x81;
+            removeMappedDirections(keys,hat,stick);
+            for(int i=0;i<4;++i) CHECK(keys[arrows[i]]==((hat & ~stick & (1<<i)) ? 1 : 129));
+            CHECK(keys[0x2c]==0x81 && keys[0x2d]==0x81);
+        }
+    }
+    {
+        SonyNavigation raw;
+        raw.read(field,0);
+        raw.sample({},1);
+        raw.sample({left,255},2);
+        auto p=ready(field);
+        raw.xinput(255,3);
+        CHECK(!raw.mirror(field,4));
+        CHECK(!p.filter(0,left,255,0,true,4,raw.mirror(field,4)));
+        CHECK(raw.read(field,100)==C::None && p.read(field,100)==C::PreviousCategory);
+        CHECK(p.read(field,110)==C::None);
+        raw.reset();
+        raw.read(field,500);
+        raw.sample({},501);
+        raw.sample({0,255},510);
+        CHECK(raw.mirror(field,511));
+        CHECK(p.filter(0,up,0,255,true,512,raw.mirror(field,512))==up);
+        CHECK(p.filter(0,up|0x40,0,0,true,513,raw.mirror(field,513))==(up|0x40));
+        CHECK(p.filter(0,up,0,0,false,514,raw.mirror(field,514))==up);
+        raw.read(0,515);
+        CHECK(!raw.mirror(field,516));
+    }
     for (auto key : bindings) {
         auto p=ready();
         CHECK(p.filter(0,key.button,255,0,true,5)==0);

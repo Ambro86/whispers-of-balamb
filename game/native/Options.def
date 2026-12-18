@@ -8,5 +8,6 @@ EXPORTS
     OptionsStatus
     NavigationPadStart
     NavigationPadRead
+    NavigationSonyReport
     NavigationWalk
     NavigationPadStop

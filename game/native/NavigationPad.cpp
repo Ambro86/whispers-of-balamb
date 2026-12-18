@@ -17,6 +17,8 @@ static_assert(sizeof(void*)==4);
 SRWLOCK lock=SRWLOCK_INIT;
 Pad pad;
 SonyNavigation sony;
+unsigned stickDirections=0;
+DWORD stickAt=0;
 bool directWalking=false;
 ReadState original=nullptr;
 using ReadKeys = void (__thiscall*)(void*,BYTE*);
@@ -95,12 +97,18 @@ bool canWalk(int scene,bool& waiting) {
 void __fastcall walking(void* self,void*,BYTE* keys) {
     originalKeys(self,keys);
     AcquireSRWLockExclusive(&lock);
-    if (enabled && walk.active()) {
+    if (enabled) {
         DWORD now=GetTickCount();
-        int scene=pad.available(now);
+        int scene=pad.controlScene(now);
         bool waiting=false;
-        bool playable=canWalk(scene,waiting);
-        walk.apply(keys,playable ? scene : 0,now,waiting);
+        unsigned taken=pad.captured(scene,now) | sony.captured(scene,now);
+        if ((taken&15) && canBrowse(scene))
+            removeMappedDirections(keys,taken,now-stickAt<100 ? stickDirections : 0);
+        if (walk.active()) {
+            scene=pad.available(now);
+            bool playable=canWalk(scene,waiting);
+            walk.apply(keys,playable ? scene : 0,now,waiting);
+        }
     }
     ReleaseSRWLockExclusive(&lock);
 }
@@ -116,8 +124,18 @@ DWORD WINAPI filtered(DWORD index,XINPUT_STATE* state) {
             DWORD now=GetTickCount();
             sony.xinput(input.bLeftTrigger,now);
             bool waiting=false;
+            int scene=pad.controlScene(now);
+            bool playable=canBrowse(scene,&waiting);
             input.wButtons=pad.filter(index,input.wButtons,input.bLeftTrigger,input.bRightTrigger,
-                canBrowse(pad.controlScene(now),&waiting),now);
+                playable,now,sony.mirror(scene,now));
+            if (playable && input.bRightTrigger<48) {
+                auto taken=pad.captured(scene,now) | sony.captured(scene,now);
+                sony.removeStickCopy(taken,now,input.sThumbLX,input.sThumbLY);
+            }
+            // The game prefers a deliberate left-stick move over the hat.
+            stickDirections=(input.sThumbLX>16383 ? 8u : input.sThumbLX<-16383 ? 4u : 0u) |
+                            (input.sThumbLY>16383 ? 1u : input.sThumbLY<-16383 ? 2u : 0u);
+            stickAt=now;
             if (walk.active() && (input.wButtons || input.bRightTrigger>=48 ||
                 abs(int(input.sThumbLX))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
                 abs(int(input.sThumbLY))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)) walk.cancel();
@@ -169,6 +187,7 @@ extern "C" int __cdecl NavigationPadStart(HMODULE engine) {
     AcquireSRWLockExclusive(&lock);
     pad={};
     sony.reset();
+    stickDirections=stickAt=0;
     walk={};
     enabled=replace(imported,reinterpret_cast<void*>(original),reinterpret_cast<void*>(&filtered));
     auto keys=reinterpret_cast<void**>(base+0x16a3550);
@@ -192,6 +211,13 @@ extern "C" int __cdecl NavigationPadRead(int scene) {
     if (result!=Command::None && result!=Command::Open) walk.cancel();
     ReleaseSRWLockExclusive(&lock);
     return static_cast<int>(result) | (direct ? 0x100 : 0);
+}
+
+extern "C" int __cdecl NavigationSonyReport() {
+    AcquireSRWLockShared(&lock);
+    unsigned value=enabled ? sony.report(GetTickCount()) : 0;
+    ReleaseSRWLockShared(&lock);
+    return static_cast<int>(value);
 }
 
 extern "C" int __cdecl NavigationWalk(int scene,int mask) {

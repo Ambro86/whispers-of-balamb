@@ -33,7 +33,7 @@ HANDLE findPad(USHORT& bytes,USHORT& product) {
         bool ok=HidD_GetAttributes(device,&id) && ff8nav::sonyDevice(id.VendorID,id.ProductID) &&
             HidD_GetPreparsedData(device,&descriptor) && HidP_GetCaps(descriptor,&caps)==HIDP_STATUS_SUCCESS &&
             caps.UsagePage==1 && caps.Usage==5 &&
-            (caps.InputReportByteLength==64 || caps.InputReportByteLength==78 || caps.InputReportByteLength==10);
+            ff8nav::sonyReportSize(id.ProductID,caps.InputReportByteLength);
         if (descriptor) HidD_FreePreparsedData(descriptor);
         CloseHandle(device);
         if (!ok) continue;
@@ -54,7 +54,7 @@ DWORD WINAPI listen(void*) {
         HANDLE device=findPad(bytes,product);
         if (device!=INVALID_HANDLE_VALUE) {
             while (WaitForSingleObject(quit,0)==WAIT_TIMEOUT) {
-                std::uint8_t data[78]{};
+                std::uint8_t data[ff8nav::maxSonyReport]{};
                 OVERLAPPED pending{};
                 pending.hEvent=ready;
                 ResetEvent(ready);

@@ -2,6 +2,13 @@
 #include <cstdint>
 
 namespace ff8nav {
+// Logical directions rebuilt by FFVIII's input mapper. Only clear a
+// direction owned by navigation, never an independent thumbstick move.
+constexpr int arrows[]={0xc8,0xd0,0xcb,0xcd};
+inline void removeMappedDirections(std::uint8_t* keys,unsigned captured,unsigned stick) {
+    for (int i=0;i<4;++i)
+        if ((captured & ~stick) & (1u<<i)) keys[arrows[i]] &= 0x7f;
+}
 // One short-lived direction request, never a queued series of moves. A stop
 // from the game thread stays latched until acknowledged by the worker.
 class WalkInput {
@@ -41,7 +48,6 @@ public:
         if (paused) bits=0;
         // FFVIII has just rebuilt the logical DirectInput buffer. Leave all
         // physical input intact, including remapped directions and actions.
-        constexpr int arrows[]={0xc8,0xd0,0xcb,0xcd};
         for (int key : arrows)
             if (keys[key]&0x80) { cancel(); return; }
         for (int i=0;i<4;++i)

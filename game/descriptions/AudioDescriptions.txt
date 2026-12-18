@@ -16,6 +16,8 @@ DualShock 4, DualSense and DualSense Edge support direct USB and Bluetooth input
 
 Hold LT (L2) while exploring a field or the world map. Prism reads the current category and selection. Use D-pad Left and Right to change categories, and Up and Down to browse targets. Hold a direction to repeat. The categories are All targets, Exits, People, Objects and Story.
 
+While browsing, you can still move with the left stick. Release the D-pad and trigger in either order. Press the D-pad again without the trigger to move normally.
+
 From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. The Exits sound plays near a crossing and once when you enter another area. Adjust it in Game Options under Accessibility. Some scenes and routes have no confirmed target.
 
 While traveling on the world map, browse in every direction without turning the camera. All targets and Exits include reachable entrances on terrain the game has loaded. Outside Balamb Garden before the exam, choose Story and press Page Down or hold LT and press D-pad Down to find Fire Cavern. As you travel, more terrain loads. Close the full-screen map to resume navigation.

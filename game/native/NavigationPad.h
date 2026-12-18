@@ -78,6 +78,19 @@ public:
         if (owner>=0 && context!=battleScene && now-published<900) return context;
         return available(now);
     }
+    // The Sony HID reader and the game can see the same press through
+    // different APIs. Include buttons still down after L2 came up first.
+    Bits captured(int scene,Time now) const {
+        if (!scene || scene!=controlScene(now)) return 0;
+        Bits result=0;
+        for (const auto& d : devices) result |= d.withheld;
+        return result;
+    }
+    Bits reservedForMirror(int scene,Time now) const {
+        if (!scene || scene!=controlScene(now)) return 0;
+        if (owner>=0) return scene==battleScene ? directions : own;
+        return captured(scene,now);
+    }
     Command read(int scene,Time now) {
         if (!scene || scene!=controlScene(now)) invalidate();
         context=scene;
@@ -99,7 +112,8 @@ public:
 
     // FFVIII selects the first connected XInput slot. Keep LT, RT and both
     // thumb clicks native. A held LT alone cannot restart an old session.
-    Bits filter(unsigned index, Bits buttons, unsigned lt, unsigned rt, bool playable, Time now) {
+    Bits filter(unsigned index, Bits buttons, unsigned lt, unsigned rt, bool playable, Time now,
+                Bits mirror=0) {
         if (index>=4) return buttons;
         auto& d=devices[index];
         bool held=lt >= (d.trigger ? 48u : 64u);
@@ -115,6 +129,10 @@ public:
         const bool party=context==battleScene;
         const Bits reserved=party ? directions : own;
         bool nativeChord=rt>=48 || (buttons & ~reserved)!=0;
+        // A translated D-pad can reach XInput without the physical trigger.
+        // Latch that copy until this input stream releases it. Only the
+        // original Sony stream generates the command in this case.
+        if (context && !held && !nativeChord) d.withheld |= buttons & mirror & reserved;
         if (owner==slot && (!held || nativeChord)) {
             close();
             if (nativeChord) first=count=0;

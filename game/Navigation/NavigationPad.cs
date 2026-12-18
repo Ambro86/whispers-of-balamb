@@ -18,17 +18,24 @@ internal sealed class NavigationPad : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(int scene);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Stop();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Walk(int scene, int directions);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SonyReport();
+    private readonly SonyReport report;
+    private readonly Action<string> log;
+    private readonly System.Collections.Generic.HashSet<int> loggedReports = new();
     private readonly Walk walk;
     private readonly Read read;
     private readonly Stop stop;
 
-    private NavigationPad(IntPtr dll, IntPtr engine)
+    private NavigationPad(IntPtr dll, IntPtr engine, Action<string> log)
     {
         T Bind<T>(string name) where T : Delegate =>
             Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(dll, name));
         read = Bind<Read>("NavigationPadRead");
         walk = Bind<Walk>("NavigationWalk");
         stop = Bind<Stop>("NavigationPadStop");
+        this.log = log;
+        if (NativeLibrary.TryGetExport(dll, "NavigationSonyReport", out var info))
+            report = Marshal.GetDelegateForFunctionPointer<SonyReport>(info);
         int code = Bind<Start>("NavigationPadStart")(engine);
         if (code != 0) throw new InvalidOperationException("Native input status " + code);
     }
@@ -37,7 +44,7 @@ internal sealed class NavigationPad : IDisposable
     {
         try
         {
-            var result = new NavigationPad(NativeLibrary.Load(Path.Combine(directory, "ff8-access-options.dll")), engine);
+            var result = new NavigationPad(NativeLibrary.Load(Path.Combine(directory, "ff8-access-options.dll")), engine, log);
             log("Controller navigation attached. Hold LT or L2 to browse or check party information in battle.");
             return result;
         }
@@ -52,6 +59,12 @@ internal sealed class NavigationPad : IDisposable
     internal NavigationAction Next(int scene)
     {
         int code = read(scene);
+        int current = report?.Invoke() ?? 0;
+        if (current != 0 && loggedReports.Add(current))
+        {
+            string model = (current >> 16) == 4 ? "DualShock 4" : "DualSense";
+            log($"Sony input detected. {model}, report 0x{(current >> 10) & 63:X2}, {current & 1023} bytes.");
+        }
         if (code != 0) DirectSony = (code & 0x100) != 0;
         return (NavigationAction)(code & 0xff);
     }

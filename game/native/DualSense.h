@@ -8,6 +8,7 @@ struct SonyInput {
     std::uint16_t buttons=0;
     unsigned left=0, right=0;
     bool moving=false;
+    unsigned report=0; // Family, input report ID and length only. No device identifiers.
 };
 
 inline bool dualShock4(unsigned product) {
@@ -18,15 +19,28 @@ inline bool sonyDevice(unsigned vendor, unsigned product) {
     return vendor==0x054c && (dualShock4(product) || product==0x0ce6 || product==0x0df2);
 }
 
+// HIDP_CAPS describes the longest input report in the collection. A Windows
+// DS4 Bluetooth handle can require a 547-byte read even in basic mode.
+constexpr std::size_t maxSonyReport=547;
+inline bool sonyReportSize(unsigned product, std::size_t size) {
+    if (!sonyDevice(0x054c,product)) return false;
+    if (product==0x0ba0) return size==64;
+    return size==10 || size==64 || size==78 ||
+        (dualShock4(product) && size>78 && size<=maxSonyReport);
+}
+
 // Sony's USB, Bluetooth basic (including Windows padding) and enhanced
 // Bluetooth input layouts. USB reports share ID 1 and length 64 but swap
 // the triggers and buttons. Select the layout from the device, never a guess.
 // References: SDL_hidapi_ps4.c, SDL_hidapi_ps5.c and Linux hid-playstation.c.
 inline bool decodeSony(const std::uint8_t* data, std::size_t size, SonyInput& state, unsigned product) {
-    if (!data || size < 10 || !sonyDevice(0x054c, product)) return false;
+    if (!data || !sonyReportSize(product,size)) return false;
     const bool ps4=dualShock4(product);
-    const bool basic=data[0]==1 && (size==10 || size==78);
-    const bool enhanced=data[0]==(ps4 ? 0x11 : 0x31) && size==78;
+    const bool basic=data[0]==1 && (size==10 || size>=78);
+    // Extended DS4 reports share a three-byte header. Bit 7 marks the
+    // presence of gamepad state. Ignore packets containing only audio.
+    const bool enhanced=ps4 ? (data[0]>=0x11 && data[0]<=0x19 && size>=78 && (data[1]&0x80))
+                            : (data[0]==0x31 && size==78);
     const bool usb=data[0]==1 && size==64;
     if (!basic && !enhanced && !usb) return false;
     if (product==0x0ba0 && (!usb || (data[31]&4))) return false; // empty Sony adapter
@@ -49,6 +63,7 @@ inline bool decodeSony(const std::uint8_t* data, std::size_t size, SonyInput& st
     state.left=triggers[0];
     state.right=triggers[1];
     state.moving=payload[0]<96 || payload[0]>159 || payload[1]<96 || payload[1]>159;
+    state.report=((ps4 ? 4u : 5u)<<16) | (unsigned(data[0])<<10) | unsigned(size);
     return true;
 }
 
@@ -59,6 +74,7 @@ class SonyNavigation {
     Pad direct;
     Time last=0, translated=0, since=0;
     bool present=false, mapped=false, held=false;
+    SonyInput latest{};
 public:
     void reset() { *this={}; }
     void xinput(unsigned lt,Time now) {
@@ -68,10 +84,32 @@ public:
         direct.disconnect(0);
     }
     bool connected(Time now) const { return present && now-last<350; }
+    unsigned report(Time now) const { return connected(now) ? latest.report : 0; }
+    std::uint16_t mirror(int scene,Time now) const {
+        return connected(now) && !mapped ? direct.reservedForMirror(scene,now) : 0;
+    }
+    std::uint16_t captured(int scene,Time now) const {
+        return connected(now) && !mapped ? direct.captured(scene,now) : 0;
+    }
+    // Some layouts duplicate a physical hat as a full-scale left stick.
+    // A real stick on that controller always has priority.
+    void removeStickCopy(unsigned claimed,Time now,short& x,short& y) const {
+        if (!connected(now) || latest.moving || latest.right>=48) return;
+        unsigned hat=latest.buttons & claimed & 15;
+        if (!hat) return;
+        unsigned axes=(y>16383 ? 1u : y<-16383 ? 2u : 0u) |
+                      (x>16383 ? 8u : x<-16383 ? 4u : 0u);
+        if (axes!=hat) return;
+        const int square=int(x)*int(x);
+        if (square+static_cast<long long>(y)*y<32000LL*32000) return;
+        if (hat&12) x=0;
+        if (hat&3) y=0;
+    }
     bool sample(const SonyInput& input,Time now) {
         if (!connected(now)) { direct.disconnect(0); held=false; }
         present=true;
         last=now;
+        latest=input;
         if (mapped && now-translated<400) return false;
         mapped=false;
         if (input.left>=64 && !held) since=now;

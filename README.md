@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.225 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.226 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.225/WhispersOfBalamb-v0.1.225-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.225) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.226/WhispersOfBalamb-v0.1.226-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.226) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -46,7 +46,9 @@ Polish mod speech and all 399 descriptions work independently of the fan patch. 
 
 ## Navigation
 
-DualShock 4 (PS4), DualSense and DualSense Edge can use the direct USB or Bluetooth navigation path or an Xbox layout through Steam Input. With the latter, you may hear Xbox prompts. Direct support covers mod controls. If ordinary movement or game buttons do not work, enable Steam Input. Direct PlayStation input still needs testing with physical controllers.
+DualShock 4 (PS4), DualSense and DualSense Edge can use USB or Bluetooth. The mod reads PlayStation navigation controls directly or through an Xbox layout in Steam Input. With Steam Input you may hear Xbox prompts. If ordinary movement or game buttons do not work, enable Steam Input. The Windows Bluetooth changes have been tested with simulated DualShock 4 reports. Physical controller feedback is welcome.
+
+While holding **L2** or **LT**, browse with the D-pad and move manually with the left stick. You can release the trigger first without sending the held direction to the game. Release both, then press the D-pad again to move normally.
 
 From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. The Exits sound plays as you approach a crossing and once when you arrive. Change its volume in **Game Options > Accessibility**. Story may be empty when no route is confirmed.
 
@@ -76,7 +78,7 @@ With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left
 
 The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
 
-For controller reports, include your controller model, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version, the first controller navigation command and the first time each keyboard navigation action reaches the mod. If keyboard browsing fails, include your keyboard layout, screen reader and whether the Num Lock alternatives work.
+For controller reports, include the model, USB or Bluetooth, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version, the Sony controller family and input format when detected, the first controller navigation command and the first time each keyboard navigation action reaches the mod. If keyboard browsing fails, include your keyboard layout, screen reader and whether the Num Lock alternatives work.
 
 Please report the area, menu or battle, what you pressed and what you heard. Keep saves and personal information out of public reports.
 
