@@ -13,6 +13,16 @@ internal sealed class AutoWalk
     private double bestDistance = double.PositiveInfinity;
     private FieldPoint crossingStart;
     private double crossingLimit;
+    private long? obstruction;
+    internal bool ApproachingStreetPause { get; private set; }
+
+    // A stationary pedestrian can move away. Keep the selection, but only
+    // for a bounded pause and only while the original scene owns movement.
+    internal bool CanWait(long now)
+    {
+        obstruction ??= now;
+        return now - obstruction.Value < 3000;
+    }
 
     internal static int Direction(double degrees) =>
         Compass[(int)Math.Round(degrees / 45, MidpointRounding.AwayFromZero) & 7];
@@ -60,6 +70,16 @@ internal sealed class AutoWalk
         double distance, long now)
     {
         var player = frame.Player.Position;
+        // dotown_1, Away: the line runs from (-700,100) to (200,200).
+        // Only the outbound walk can continue after this one scripted pause.
+        ApproachingStreetPause = frame.Id == 340 && frame.StoryProgress == 70 &&
+            target.Kind == CueKind.Exit && target.Destination == 342 &&
+            player.X is >= -780 and <= 280 && player.Y is >= -50 and <= 280;
+        if (obstruction.HasValue)
+        {
+            progressAt += now - obstruction.Value;
+            obstruction = null;
+        }
         if (crossingDirection != 0)
         {
             if (now >= crossingUntil || player.PlanarDistance(crossingStart) >= crossingLimit) return 0;

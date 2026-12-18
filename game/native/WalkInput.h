@@ -21,7 +21,9 @@ public:
         if (!current && !mask) { *this={}; return 1; }
         check(current,now);
         if (result!=1) return result;
-        if ((current!=-2 && current<74) || mask<=0 || mask>15 ||
+        // Zero in a live scene is a temporary wait for a clear route.
+        // Keep monitoring takeover and expiry without issuing a direction.
+        if ((current!=-2 && current<74) || mask<0 || mask>15 ||
             (mask&3)==3 || (mask&12)==12) {
             cancel(-2);
             return -2;
@@ -31,9 +33,12 @@ public:
         published=now;
         return 1;
     }
-    void apply(std::uint8_t* keys,int current,Time now) {
+    void apply(std::uint8_t* keys,int current,Time now,bool paused=false) {
         check(current,now);
         if (!active()) return;
+        // A scripted pause drops even the last published direction. Movement
+        // needs a new route from the worker after control comes back.
+        if (paused) bits=0;
         // FFVIII has just rebuilt the logical DirectInput buffer. Leave all
         // physical input intact, including remapped directions and actions.
         constexpr int arrows[]={0xc8,0xd0,0xcb,0xcd};

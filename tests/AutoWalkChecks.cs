@@ -15,6 +15,18 @@ internal static class AutoWalkChecks
         var corner = new FieldPoint(500,0,0);
         var item = new FieldTarget(35, "Object", CueKind.Object, new MeshLocation(north,0),30);
         var walk = new AutoWalk();
+        var street = new FieldTarget(301,"Uphill street",CueKind.Exit,new MeshLocation(north,0),6){Destination=342};
+        var town = new FieldSnapshot { Id=340, StoryProgress=70, Player=new MeshLocation(new FieldPoint(-158,150,0),0) };
+        var climb = new AutoWalk();
+        climb.Step(town,street,new[]{north},650,100);
+        check(climb.ApproachingStreetPause && climb.CanWait(200) &&
+            climb.Step(town,street,new[]{north},650,2550)!=0, "Wait at the uphill event line and resume when control returns");
+        town.StoryProgress=125;
+        climb.Step(town,street,new[]{north},650,2600);
+        check(!climb.ApproachingStreetPause, "Do not resume during the Dollet evacuation");
+        town.StoryProgress=70;
+        climb.Step(town,item,new[]{north},650,2700);
+        check(!climb.ApproachingStreetPause, "Walking toward a different target never arms the uphill exception");
         check(walk.Step(scene,item,new[]{corner,north},1207,0)==4,"Follow the detour before the destination");
         check(walk.Step(scene,item,new[]{zero,north},500,1500)==1,"Advance beyond a reached waypoint");
         check(walk.Step(scene,item,new[]{north},500,3510)==0,"Stop on a stalled route");
@@ -25,6 +37,21 @@ internal static class AutoWalkChecks
         scene.Player = new MeshLocation(new FieldPoint(0,-502,0),0);
         check(walk.Step(scene,exit,new[]{zero},502,500)==1,"Maintain crossing direction after passing the waypoint");
         check(walk.Step(scene,exit,new[]{zero},502,2200)==0,"Bound a failed crossing");
+
+        // The engine can still report the preceding triangle for a fraction
+        // of a unit after a step across a seam at Balamb pier.
+        var seam = new byte[48];
+        Buffer.BlockCopy(new short[]{0,150,0,0, 0,-150,0,0, -210,100,0,0,
+            0,150,0,0, 210,-140,0,0, 0,-150,0,0},0,seam,0,seam.Length);
+        var pier = new Walkmesh(seam,new byte[]{1,0,255,255,255,255,0,0,255,255,255,255});
+        var edge = new MeshLocation(new FieldPoint(0.736,72,0),0);
+        var forward = new MeshLocation(new FieldPoint(22,90,0),1);
+        check(pier.Contains(edge) && pier.Traversable(edge,forward,new byte[1]) &&
+            pier.FindRoute(edge,forward,new byte[1]).Count == 1,
+            "Do not turn back to an edge just crossed at the pier");
+        check(!pier.Traversable(edge,forward,new byte[]{2}) &&
+            !pier.Traversable(new MeshLocation(new FieldPoint(2,72,0),0),forward,new byte[1]),
+            "Seam rounding cannot cross a locked edge or excuse a stale floor");
 
         // Side hangar: the waypoint clears the card player but a cardinal
         // D-pad step would catch his shoulder and stall indefinitely.
@@ -42,5 +69,31 @@ internal static class AutoWalkChecks
         check(new AutoWalk().Step(scene,item,new[]{save},1891,0)==5,"Keep clearance after the first diagonal step");
         scene.Obstacles.Clear();
         check(new AutoWalk().Step(scene,item,new[]{save},1887,0)==1,"Keep the direct direction if the floor is clear");
+        walk = new AutoWalk();
+        check(walk.CanWait(100) && walk.CanWait(3099) && !walk.CanWait(3100),
+            "Temporary obstruction cannot keep a walk alive indefinitely");
+        walk = new AutoWalk();
+        walk.Step(scene,item,new[]{save},1887,0);
+        check(walk.CanWait(700) && walk.Step(scene,item,new[]{save},1887,3300)==1 && walk.CanWait(4200),
+            "A cleared path resumes the same walk without counting the pause as a stall");
+        var to = new MeshLocation(new FieldPoint(17,1260,36),0);
+        scene.Obstacles.Add(new FieldObstacle(101,new FieldPoint(17,420,36),48));
+        scene.Obstacles.Add(new FieldObstacle(102,new FieldPoint(17,1150,36),48));
+        var route = scene.Mesh.Detour(scene.Player,to,new(){to.Position},scene.Locks,scene.Reachable,scene.Obstacles,35);
+        var p = scene.Player.Position;
+        check(route != null && route.Count >= 3 && route.Last().Distance(to.Position)<1 &&
+            route.All(pt => {bool clear = scene.Obstacles.All(body=>!body.Blocks(p,pt)); p=pt; return clear;}),
+            "Two separate turns clear both people before rejoining the route");
+        scene.Obstacles.Add(new FieldObstacle(108,to.Position,48));
+        check(scene.Mesh.Detour(scene.Player,to,new(){to.Position},scene.Locks,scene.Reachable,scene.Obstacles,35)==null,
+            "A solid body on the goal is not a legal shortcut");
+        check(NavigationSpeech.Steer(70)=="Steer right." && NavigationSpeech.Steer(-20)=="Steer left." &&
+            NavigationSpeech.Steer(-7)=="Straight ahead.", "Steering follows the exam car heading with a straight-ahead tolerance");
+        check(!NavigationSpeech.ReadyToDrive(false,zero,zero) && NavigationSpeech.ReadyToDrive(true,zero,zero) &&
+            NavigationSpeech.ReadyToDrive(false,zero,corner),
+            "Wait for the driving tutorial to close or for actual travel before announcing Balamb");
+        check(NavigationSpeech.Start(scene,exit).Contains("after the crossing") &&
+            NavigationSpeech.Arrival(scene,new FieldTarget(105,"Student",CueKind.Person,to,144)).Contains("Confirm to talk"),
+            "Auto-walk explains crossings and manual conversation");
     }
 }

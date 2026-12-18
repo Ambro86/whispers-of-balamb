@@ -35,7 +35,7 @@ template<typename T> T guest(DWORD address) {
 
 // Use the same guest state as FieldReader and WorldReader. A transition can
 // start between the worker's last valid target snapshot and this frame.
-bool canBrowse(int scene) {
+bool canBrowse(int scene,bool* waiting=nullptr) {
     if (!scene) return false;
     __try {
         const DWORD context=guest<DWORD>(0x1a79d88);
@@ -54,8 +54,14 @@ bool canBrowse(int scene) {
                 guest<DWORD>(0x2036ae0)!=0 || guest<BYTE>(0x2036b70)!=0) return false;
         } else if (scene<74 || scene==75 || mode!=1 || loop!=0x46fee0 ||
                    guest<WORD>(0x1cd2fc0)!=scene || guest<DWORD>(0x1ce4a64)!=4 ||
-                   guest<BYTE>(0x1ce4775)!=0 || guest<BYTE>(0x1ce4760)!=0 ||
+                   guest<BYTE>(0x1ce4760)!=0 ||
                    guest<WORD>(0x1ce4868)==4) return false;
+        else if (guest<BYTE>(0x1ce4775)!=0) {
+            // dotown_1 pauses on the first uphill crossing while Seifer runs
+            // ahead. Preserve cancellation monitoring but never emit movement.
+            if (!waiting || !walk.active() || scene!=340 || guest<WORD>(0x1cfeab8)!=70) return false;
+            *waiting=true;
+        }
 
         // The Remastered system menu can sit on top of a still-playable field.
         auto renderer=*reinterpret_cast<BYTE**>(image+0x178b684);
@@ -70,8 +76,8 @@ bool canBrowse(int scene) {
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
-bool canWalk(int scene) {
-    if ((scene<74 && scene!=-2) || !canBrowse(scene)) return false;
+bool canWalk(int scene,bool& waiting) {
+    if ((scene<74 && scene!=-2) || !canBrowse(scene,&waiting)) return false;
     // The navigation worker only publishes a scene for the focused game.
     // Invalidate immediately if a different process has taken foreground.
     DWORD pid=0;
@@ -92,7 +98,9 @@ void __fastcall walking(void* self,void*,BYTE* keys) {
     if (enabled && walk.active()) {
         DWORD now=GetTickCount();
         int scene=pad.available(now);
-        walk.apply(keys,canWalk(scene) ? scene : 0,now);
+        bool waiting=false;
+        bool playable=canWalk(scene,waiting);
+        walk.apply(keys,playable ? scene : 0,now,waiting);
     }
     ReleaseSRWLockExclusive(&lock);
 }
@@ -107,8 +115,9 @@ DWORD WINAPI filtered(DWORD index,XINPUT_STATE* state) {
             auto& input=state->Gamepad;
             DWORD now=GetTickCount();
             sony.xinput(input.bLeftTrigger,now);
+            bool waiting=false;
             input.wButtons=pad.filter(index,input.wButtons,input.bLeftTrigger,input.bRightTrigger,
-                canBrowse(pad.controlScene(now)),now);
+                canBrowse(pad.controlScene(now),&waiting),now);
             if (walk.active() && (input.wButtons || input.bRightTrigger>=48 ||
                 abs(int(input.sThumbLX))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
                 abs(int(input.sThumbLY))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)) walk.cancel();
@@ -193,7 +202,8 @@ extern "C" int __cdecl NavigationWalk(int scene,int mask) {
     // keyboard starts that do not pass through NavigationPadRead.
     if (!scene && (mask==0 || mask==-1)) { walk={}; directWalking=mask==-1; }
     else if (enabled && keySlot && *keySlot==reinterpret_cast<void*>(&walking)) {
-        if (scene==pad.available(now) && canWalk(scene)) result=walk.drive(scene,mask,now);
+        bool waiting=false;
+        if (scene==pad.available(now) && canWalk(scene,waiting)) result=walk.drive(scene,waiting ? 0 : mask,now);
         else { walk.cancel(-2); result=-2; }
     } else walk.cancel(-1);
     ReleaseSRWLockExclusive(&lock);

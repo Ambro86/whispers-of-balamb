@@ -67,7 +67,13 @@ internal static class StoryNavigation
         if (result.Count > 1)
             result.Sort((a, b) => frame.Player.Position.Distance(a.Location.Position)
                 .CompareTo(frame.Player.Position.Distance(b.Location.Position)));
-        if (exit != null) result.Add(exit);
+        // The Dollet stair trigger is on the way to the street. It disappears
+        // on the landing, before the encounter advances the story counter.
+        if (exit != null)
+        {
+            if (field == 315 && story == 65) result.RemoveAll(t => t.Label == "Stairway");
+            result.Add(exit);
+        }
         return result;
     }
 
@@ -170,7 +176,7 @@ internal static class StoryNavigation
         (159, >= 16 and <= 30) => t.Script == 43 && t.Label == "Quistis",
         (129, >= 16 and < 21) => t.Script is 46 or 54,
         (240 or 241, 33) => t.Label == "Bed",
-        (175, 34 or 36) => t.Label == "Quistis",
+        (175, 34) => t.Label == "Quistis",
         (330, >= 80 and < 84) => t.Script == 29,
         (315, 65) => t.Label == "Stairway",
         (312, 122) => t.Label == "Lift down",
@@ -244,6 +250,7 @@ internal static class StoryNavigation
         // In uniform, the north hall script takes over from the ordinary
         // return gateway and leads directly to the first-floor assembly.
         (228 or 231, 34) => t.Script is 89 or 55 || t.Destination is 174 or 175,
+        (175, 36) => t.Label == "Parking lot" || t.Destination == 220,
         (123, 40) => t.Label == "Board the vessel",
         (120, 40) => t.Label == "Pier",
         (104, 205) => t.Label == "Train door",
@@ -252,7 +259,13 @@ internal static class StoryNavigation
         (215 or 217, 170) => t.Label == "Training Center clearing",
         (218, 170) => t.Label == "Back path",
         (222, 155) => t.Label == "Ballroom exit",
-        (260, 50 or 55) => t.Label == "Deck door",
+        (260, 50 or 55 or 60) => t.Label == "Deck door",
+        // The approach to Central Square crosses the event lines on foot.
+        // Keep the actual forward gateway selected until the game takes over.
+        (315, 65 or 70) => t.Destination == 340,
+        (340, 70) => t.Destination == 342,
+        (342, 70 or 75) => t.Destination == 344,
+        (344, 75 or 80) => t.Destination == 330,
         (307, 105 or 110) => t.Label == "Tower entrance",
         (310, 122 or 125) => t.Label == "Tower exit",
         (327, 100 or 105) => t.Label == "Path to the tower",

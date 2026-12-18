@@ -1,0 +1,43 @@
+namespace Ff8.Accessibility.Navigation;
+
+internal static class NavigationSpeech
+{
+    // After a focus change the tutorial may already be gone. Actual movement
+    // also establishes control without a timer that could interrupt the help.
+    internal static bool ReadyToDrive(bool helpSeen, FieldPoint start, FieldPoint now) =>
+        helpSeen || start.PlanarDistance(now) > 128;
+
+    // Use the car's heading, independent of the chase camera and its lag.
+    internal static string Steer(double angle) => angle switch
+    {
+        < -12 => "Steer left.",
+        > 12 => "Steer right.",
+        _ => "Straight ahead."
+    };
+
+    internal static string Start(FieldSnapshot frame, FieldTarget target)
+    {
+        string action = (frame.Id, frame.StoryProgress, target.Label) switch
+        {
+            (175, 36, "Parking lot") => "Meet your squad at the car.",
+            (120, 40, "Pier") => "Head for the vessel.",
+            (260, _, "Deck door") => "Go outside to the deck.",
+            (315, _, "Save point" or "Street above the stairs") when frame.Player.Position.Z < 480 => "Taking the stairs.",
+            (_, >= 65 and <= 80, _) when (frame.Id, target.Destination) is
+                (315, 340) or (340, 342) or (342, 344) or (344, 330) => "Head toward Central Square.",
+            (_, _, "Save point") => "Open the menu there to save.",
+            _ when target.Kind == CueKind.Person => "Stopping within talking distance.",
+            _ when target.Kind == CueKind.Exit && !target.StoryOnly => "Stopping after the crossing.",
+            _ when target.StoryOnly => "Approaching the story event.",
+            _ => "Stopping at the object."
+        };
+        return "Auto-walk to " + frame.SpokenLabel(target) + ". " + action;
+    }
+
+    internal static string Arrival(FieldSnapshot frame, FieldTarget target)
+    {
+        string text = "Reached " + frame.SpokenLabel(target) + ".";
+        // The game supplies its own tutorial at the first save point.
+        return target.Kind == CueKind.Person ? text + " Press Confirm to talk." : text;
+    }
+}

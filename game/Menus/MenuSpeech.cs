@@ -140,6 +140,7 @@ internal sealed class MenuSpeech
     internal bool InField { get; private set; }
     internal bool CanDescribeRoom { get; private set; }
     internal bool CanBrowseNavigation { get; private set; }
+    internal bool DrivingHelpSeen { get; private set; }
     internal string VisibleEnemy { get; private set; }
     private readonly PartyMenuDetails partyDetails;
     private readonly BattleActionSpeech battleAction;
@@ -382,6 +383,11 @@ internal sealed class MenuSpeech
         bool paused = loop == WorldMapLoop && memory.Dword(WorldMapPaused, out uint worldPause) && worldPause == 1 &&
             memory.Dword(PauseMenuState, out uint pauseState) && pauseState == 1;
         MenuFocus? driving = !pcMenu && loop == WorldMapLoop && !map && !paused ? ReadDrivingHelp() : null;
+        // The car is drawn a couple of seconds before its controls appear.
+        // Remember the native help window across its dismissal in any language.
+        if (loop != WorldMapLoop) DrivingHelpSeen = false;
+        else if (driving != null || memory.Byte(0x02036B70, out byte travel) && travel == 14)
+            DrivingHelpSeen = true;
         if (driving != null) focus = driving;
         MenuFocus? station = !pcMenu && focus == null && loop == WorldMapLoop && !map && !paused &&
             windows.ReadWorldStation(loop) is MenuFocus caption && TryReadLoop(out uint stationLoop) && stationLoop == loop

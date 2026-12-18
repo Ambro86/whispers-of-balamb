@@ -139,7 +139,8 @@ internal sealed class WorldReader
     {
         new("Missile Base", new FieldPoint(-71705, -14593, -340), 455, 490),
         new("Deling City", new FieldPoint(-61426, -30934, -893), 455, 490),
-        new("Esthar City", new FieldPoint(56875, 10305, -400), 1750, 3900)
+        new("Esthar City", new FieldPoint(56875, 10305, -400), 1750, 3900),
+        new("Balamb", new FieldPoint(12855, -26796, -304), 40, 41)
     };
     private static readonly Entrance[] GardenEntrances =
     {
@@ -200,14 +201,14 @@ internal sealed class WorldReader
             memory.Byte(0x00C75CF8, out byte display) && display < 3 &&
             memory.Dword(0x02036AE0, out uint pause) && pause == 0 &&
             memory.Byte(0x02036B70, out byte docking) && docking == 0 &&
-            memory.Dword(Vehicle, out vehicle) && (vehicle < 10 || vehicle is 32 or 48 or 49 or 50 or 128 or 132);
+            memory.Dword(Vehicle, out vehicle) && (vehicle < 10 || vehicle is 32 or 33 or 48 or 49 or 50 or 128 or 132);
     }
 
     internal bool TryRead(out FieldSnapshot frame, int trackedBeacon = -1)
     {
         frame = null;
         if (!IsPlayable(out uint vehicle) || !memory.Read(Position, position, position.Length)) return false;
-        bool driving = vehicle is 32 or 132;
+        bool driving = vehicle is 32 or 33 or 132;
         bool ridingChocobo = vehicle == 49;
         bool piloting = vehicle is 48 or 50;
         FieldPoint player = ReadPoint(position);
@@ -224,16 +225,16 @@ internal sealed class WorldReader
             return false;
 
         var targets = new List<FieldTarget>();
-        if (!memory.Word(WorldStory, out ushort story)) return false;
+        if (!memory.Word(WorldStory, out ushort story) || vehicle == 33 && story != 40) return false;
         Entrance[] entrances = vehicle switch
         {
-            32 or 132 => CarEntrances,
+            32 or 33 or 132 => CarEntrances,
             48 => memory.Byte(GardenDockGate, out byte gateFlags) && (gateFlags & 1) == 0
                 ? GardenEntrances : Array.Empty<Entrance>(),
             50 => RagnarokEntrances,
             _ => Entrances
         };
-        int entranceIds = vehicle switch { 32 or 132 => 680, 48 => 700, 50 => 710, _ => 600 };
+        int entranceIds = vehicle switch { 32 or 33 or 132 => 680, 48 => 700, 50 => 710, _ => 600 };
         bool onFoot = vehicle < 10 || vehicle == 128;
         FieldPoint? parkedGarden = onFoot
             ? ReadParkedVehicle(GardenSlot, 64, 65, terrain) ??
@@ -377,6 +378,7 @@ internal sealed class WorldReader
             Id = -2,
             StoryProgress = story,
             OnFoot = onFoot,
+            ExamCar = vehicle == 33,
             Name = "world map",
             Player = new MeshLocation(ground, -1),
             Targets = targets,

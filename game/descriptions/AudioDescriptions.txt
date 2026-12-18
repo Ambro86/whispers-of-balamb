@@ -32,7 +32,9 @@ Auto-walk
 
 On foot, select a target first. Press Shift+Delete, or hold LT (L2) and press X (Square). You can release both buttons. Auto-walk follows the beacon to the selected target. It crosses a selected automatic exit and stops in the next area. You still press Confirm yourself to talk, examine, board or use an entrance that requires it.
 
-To stop, move manually, press Shift+Delete again, or use LT + B (L2 + Circle). Changing targets, opening a menu, losing focus, a battle or a cutscene also stops the walk. If the path is blocked, you can reposition and start again.
+To stop, move manually, press Shift+Delete again, or use LT + B (L2 + Circle). Changing targets, opening a menu, losing focus, a battle or a cutscene also stops the walk. Auto-walk follows intermediate turns and stairs. It can wait up to three seconds for a clear path. If it stops, reposition or try again.
+
+During the SeeD exam drive, dismiss the driving instructions. Prism gives the first direction to Balamb. Select Balamb in Story and press Delete or LT + A (L2 + Cross) for the beacon and spoken steering cues. You steer and accelerate yourself. The directions follow the front of the car.
 
 Battle party information
 

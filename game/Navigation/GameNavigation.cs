@@ -37,6 +37,10 @@ internal sealed class GameNavigation
     private bool hasControl, guiding, routeBlocked, loggedPadOpen, loggedPadCommand;
     private bool announcedBell, announcedGalleryClock;
     private long beaconDue, galleryClockRetry;
+    private bool announcedDrive;
+    private FieldPoint? driveStart;
+    private string lastTurn;
+    private long turnDue;
     private int announcedChicobos;
     private int candidateChicobos;
     private long chicobosSince;
@@ -108,6 +112,9 @@ internal sealed class GameNavigation
                     bool menu = focused && menus?.Update(now, HasFocus) == true;
                     if (focused && !menu && run != null &&
                         (reader.TryRead(out FieldSnapshot snapshot) ||
+                         // An actor can turn between reading the mesh and validating the
+                         // snapshot. Retry once, requiring fresh control and scene checks.
+                         run.walking != null && run.field > 0 && reader.TryRead(out snapshot) ||
                          world.TryRead(out snapshot, run.field == -2 && run.guiding ? run.selected : -1)) &&
                         ActiveWindowBelongsTo(game.Id))
                     {
@@ -115,6 +122,13 @@ internal sealed class GameNavigation
                             ?? NavigationAction.None;
                         run.Update(snapshot, now, menus, action);
                         if (menus?.CanDescribeRoom == true) room = snapshot.Id;
+                    }
+                    else if (focused && !menu && menus?.CanBrowseNavigation == true &&
+                        run?.walking?.ApproachingStreetPause == true && reader.IsStreetPause() && HasFocus())
+                    {
+                        // Seifer runs ahead here. Keep checking for cancellation,
+                        // but send no directions until we have a new playable frame.
+                        run.WaitForStreet(now);
                     }
                     else
                     {
@@ -176,6 +190,10 @@ internal sealed class GameNavigation
         keyboard.Reset();
         int from = field;
         field = id;
+        announcedDrive = false;
+        driveStart = null;
+        lastTurn = null;
+        turnDue = 0;
         announcedChicobos = candidateChicobos = 0;
         announcedGalleryClock = false;
         galleryClockRetry = 0;
@@ -202,6 +220,23 @@ internal sealed class GameNavigation
             ResetSelection();
         if (walking != null && (menus?.CanBrowseNavigation != true || !frame.OnFoot)) EndWalk();
         hasControl = true;
+        if (!frame.ExamCar)
+        {
+            announcedDrive = false;
+            driveStart = null;
+        }
+        else driveStart ??= frame.Player.Position;
+        if (frame.ExamCar && !announcedDrive && !guiding && menus?.CanBrowseNavigation == true &&
+            NavigationSpeech.ReadyToDrive(menus.DrivingHelpSeen, driveStart.Value, frame.Player.Position) && now >= turnDue)
+        {
+            turnDue = now + 1500;
+            var town = frame.Targets.Find(t => t.Label == "Balamb");
+            if (town != null && frame.Terrain.FindRoute(frame.Player.Position, town) is { Count: > 0 } path)
+            {
+                lastTurn = NavigationSpeech.Steer(frame.Azimuth(path[0]));
+                announcedDrive = Speak("Drive to Balamb. " + lastTurn, interrupt: false);
+            }
+        }
         keyboard.Sample(menus?.CanBrowseNavigation == true ? frame.Id : 0, now);
         while (keyboard.Take(out var key))
         {
@@ -239,6 +274,26 @@ internal sealed class GameNavigation
             _ => visible + " chicobos in view."
         }, interrupt: false);
         announcedChicobos = visible;
+    }
+
+    private void WaitForStreet(long now)
+    {
+        keyboard.Sample(field, now);
+        var action = pad.Next(field);
+        if (keyboard.Take(out _) || action is not (NavigationAction.None or NavigationAction.Open) ||
+            !walking.CanWait(now) || pad.Drive(field, 0) != 1)
+        {
+            EndWalk();
+            Speak("Auto-walk stopped.");
+            return;
+        }
+        if (!routeBlocked)
+        {
+            audio.Stop(BeaconVoice);
+            log("Auto-walk waiting for Seifer on Uphill street.");
+        }
+        routeBlocked = true;
+        steerDue = 0;
     }
 
     private void Suspend()
@@ -350,7 +405,8 @@ internal sealed class GameNavigation
             if (menus?.CanBrowseNavigation != true) return;
             if (!frame.OnFoot || pad == null)
             {
-                Speak(!frame.OnFoot ? "Auto-walk is only available on foot." : "Auto-walk unavailable.");
+                Speak(frame.ExamCar ? "Drive manually. Use the beacon for directions." :
+                    !frame.OnFoot ? "Auto-walk is only available on foot." : "Auto-walk unavailable.");
                 return;
             }
             var target = SelectedTarget(frame);
@@ -364,7 +420,7 @@ internal sealed class GameNavigation
             guiding = true;
             routeBlocked = false;
             steerDue = beaconDue = 0;
-            Speak("Auto-walk to " + frame.SpokenLabel(target) + ".");
+            Speak(NavigationSpeech.Start(frame, target));
             return;
         }
         if (action is NavigationAction.PreviousCategory or NavigationAction.NextCategory)
@@ -419,6 +475,7 @@ internal sealed class GameNavigation
             guiding = true;
             routeBlocked = false;
             beaconDue = 0;
+            lastTurn = null;
             Speak("Beacon on. " + frame.SpokenLabel(target) + ".");
             return;
         }
@@ -515,13 +572,26 @@ internal sealed class GameNavigation
                 frame.Reachable, frame.Obstacles, target.Id);
         if (route == null)
         {
-            EndWalk();
             audio.Stop(BeaconVoice);
+            if (walking != null)
+            {
+                if (!walking.CanWait(now) || pad.Drive(frame.Id, 0) != 1)
+                {
+                    EndWalk();
+                    Speak("Auto-walk stopped.");
+                    return;
+                }
+                if (!routeBlocked) Speak("Path blocked. Waiting for a clear route.");
+                routeBlocked = true;
+                steerDue = now + 60;
+                return;
+            }
             if (!routeBlocked) Speak("Path blocked.");
             routeBlocked = true;
             beaconDue = now + 300;
             return;
         }
+        if (routeBlocked && walking != null) Speak("Path clear. Continuing.", interrupt: false);
         routeBlocked = false;
 
         FieldPoint start = frame.Player.Position;
@@ -537,7 +607,7 @@ internal sealed class GameNavigation
             EndWalk();
             guiding = false;
             audio.Stop(BeaconVoice);
-            Speak("Reached " + frame.SpokenLabel(target) + ".");
+            Speak(NavigationSpeech.Arrival(frame, target));
             return;
         }
 
@@ -561,9 +631,18 @@ internal sealed class GameNavigation
         // target near a corner never plays from the inaccessible straight line.
         FieldPoint toward = route[0];
         double azimuth = frame.Azimuth(toward);
+        if (frame.ExamCar && now >= turnDue)
+        {
+            string turn = NavigationSpeech.Steer(azimuth);
+            if (turn != lastTurn && Speak(turn, interrupt: false))
+            {
+                lastTurn = turn;
+                turnDue = now + 1800;
+            }
+        }
         audio.Play(BeaconVoice, CueKind.Beacon, azimuth, 0.92);
         double metres = remaining / UnitsPerMetre;
-        beaconDue = now + 220 + (int)Math.Round(980 * metres / (metres + 6));
+        beaconDue = frame.ExamCar ? now + 400 : now + 220 + (int)Math.Round(980 * metres / (metres + 6));
         LogFirstCue(CueKind.Beacon, frame);
     }
 

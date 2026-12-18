@@ -274,6 +274,19 @@ int main() {
         CHECK(p.filter(0,b,255,0,true,30)==0);
         CHECK(p.read(world,40)==C::Stop);
     }
+    {
+        ff8nav::WalkInput w;
+        std::uint8_t keys[256]={};
+        CHECK(w.drive(340,up,100)==1);
+        w.apply(keys,340,110,true);
+        CHECK(w.active() && !keys[0xc8]);
+        w.apply(keys,340,120);
+        CHECK(!keys[0xc8]);
+        CHECK(w.drive(340,up,130)==1);
+        keys[0xcb]=0x80;
+        w.apply(keys,340,140,true);
+        CHECK(!w.active() && keys[0xcb]==0x80 && !keys[0xc8]);
+    }
     for (int mask=1;mask<16;++mask) {
         ff8nav::WalkInput w;
         bool valid=(mask&3)!=3 && (mask&12)!=12;
@@ -288,8 +301,13 @@ int main() {
     {
         ff8nav::WalkInput w;
         std::uint8_t keys[256]={};
-        keys[0xcb]=0x80;
+        CHECK(w.drive(field,down,180)==1);
+        CHECK(w.drive(field,0,190)==1);
+        w.apply(keys,field,195);
+        CHECK(w.active() && !keys[0xc8] && !keys[0xd0] && !keys[0xcb] && !keys[0xcd]);
         CHECK(w.drive(field,down,200)==1);
+        CHECK(w.drive(field,0,205)==1);
+        keys[0xcb]=0x80;
         w.apply(keys,field,220);
         CHECK(!w.active() && keys[0xcb]==0x80 && !keys[0xd0]);
         CHECK(w.drive(field,right,230)==0); // manual takeover stays latched

@@ -182,6 +182,10 @@ internal sealed class Walkmesh
                 double from = triangle.Sign * FieldPoint.Side(a, b, start.Position);
                 double to = triangle.Sign * FieldPoint.Side(a, b, end.Position);
                 if (to >= -EdgeTolerance || from <= to) continue;
+                // Match TryHeight's one-unit tolerance on the initial seam.
+                // An outward step can already be fractionally over the edge.
+                // Still require the actual unlocked neighbor below.
+                if (step == 0 && from < 0 && from >= -a.PlanarDistance(b)) from = 0;
                 double crossing = from / (from - to);
                 if (crossing < progress - EdgeTolerance || crossing >= first) continue;
                 first = crossing;
@@ -296,7 +300,77 @@ internal sealed class Walkmesh
         FieldObstacle obstacle = blocking.Value;
         // Nearby turns work for most pedestrians. Large obstacles can need a
         // wider turn so both legs clear the body from a close starting point.
-        return FindTurn(obstacle.Radius + 68) ?? FindTurn(3 * obstacle.Radius + 68);
+        return FindTurn(obstacle.Radius + 68) ?? FindTurn(3 * obstacle.Radius + 68) ?? AroundGroup();
+
+        // A single turn can clear one pedestrian but still hit the next.
+        // Join a bounded set of nearby turns and the original corridor. Every
+        // edge has to fit both the live walkmesh and all current actors.
+        List<FieldPoint> AroundGroup()
+        {
+            var nodes = new List<MeshLocation> { start, end };
+            foreach (var point in route)
+            {
+                if (nodes.Count >= 18) break;
+                if (point.Distance(end.Position) > 1 && TryLocate(point, locks, reachable, out var floor, 16))
+                    nodes.Add(floor);
+            }
+            AddCircle(obstacle);
+            int count = 1;
+            foreach (var body in obstacles)
+            {
+                if (body.Id == targetId || body.Id == obstacle.Id ||
+                    Math.Abs(body.Position.Z - obstacle.Position.Z) > 192 ||
+                    body.Position.PlanarDistance(obstacle.Position) > 900) continue;
+                AddCircle(body);
+                if (++count == 4) break;
+            }
+            var cost = new double[nodes.Count];
+            var previous = new int[nodes.Count];
+            var visited = new bool[nodes.Count];
+            Array.Fill(cost, double.PositiveInfinity);
+            cost[0] = 0;
+            while (true)
+            {
+                int current = -1;
+                double best = double.PositiveInfinity;
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    if (visited[i] || double.IsInfinity(cost[i])) continue;
+                    double estimate = cost[i] + nodes[i].Position.Distance(end.Position);
+                    if (estimate < best) { best = estimate; current = i; }
+                }
+                if (current < 0) return null;
+                if (current == 1) break;
+                visited[current] = true;
+                var from = nodes[current];
+                for (int i = 1; i < nodes.Count; i++)
+                {
+                    if (visited[i]) continue;
+                    var to = nodes[i];
+                    double distance = cost[current] + from.Position.Distance(to.Position);
+                    if (distance >= cost[i] || SegmentObstacle(from.Position, to.Position) != null ||
+                        !Traversable(from, to, locks)) continue;
+                    cost[i] = distance;
+                    previous[i] = current;
+                }
+            }
+            var result = new List<FieldPoint>();
+            for (int i = 1; i != 0; i = previous[i]) result.Add(nodes[i].Position);
+            result.Reverse();
+            return result;
+
+            void AddCircle(FieldObstacle body)
+            {
+                double radius = body.Radius + 72;
+                for (int i = 0; i < 12; i++)
+                {
+                    double angle = i * Math.PI / 6;
+                    var p = new FieldPoint(body.Position.X + radius * Math.Cos(angle),
+                        body.Position.Y + radius * Math.Sin(angle), body.Position.Z);
+                    if (TryLocate(p, locks, reachable, out var floor, 96)) nodes.Add(floor);
+                }
+            }
+        }
 
         List<FieldPoint> FindTurn(double radius)
         {
@@ -333,17 +407,23 @@ internal sealed class Walkmesh
         {
             foreach (FieldPoint waypoint in path)
             {
-                foreach (FieldObstacle candidate in obstacles)
-                {
-                    if (candidate.Id == targetId || !candidate.Blocks(point, waypoint)) continue;
-                    // Allow the party to step out when a moving body has
-                    // already entered the extra clearance around the player.
-                    FieldPoint closest = FieldPoint.ClosestOnLine(point, waypoint, candidate.Position);
-                    if (closest.PlanarDistance(point) < 1 &&
-                        waypoint.PlanarDistance(candidate.Position) > point.PlanarDistance(candidate.Position)) continue;
-                    return candidate;
-                }
+                if (SegmentObstacle(point, waypoint) is FieldObstacle body) return body;
                 point = waypoint;
+            }
+            return null;
+        }
+
+        FieldObstacle? SegmentObstacle(FieldPoint point, FieldPoint waypoint)
+        {
+            foreach (FieldObstacle candidate in obstacles)
+            {
+                if (candidate.Id == targetId || !candidate.Blocks(point, waypoint)) continue;
+                // Allow the party to step out when a moving body has
+                // already entered the extra clearance around the player.
+                FieldPoint closest = FieldPoint.ClosestOnLine(point, waypoint, candidate.Position);
+                if (closest.PlanarDistance(point) < 1 &&
+                    waypoint.PlanarDistance(candidate.Position) > point.PlanarDistance(candidate.Position)) continue;
+                return candidate;
             }
             return null;
         }

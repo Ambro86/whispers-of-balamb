@@ -17,6 +17,31 @@ internal static class StoryChecks
         };
         FieldTarget Door(int id, int dest, int x = 0) => Target(id, "Exit", CueKind.Exit, destination: dest, x: x);
         var teacher = Target(102, "Quistis", CueKind.Person, 89, x: 165);
+        var lot = Target(500,"Parking lot",CueKind.Exit);
+        check(StoryNavigation.Targets(Scene(175,36,lot,teacher)).Single()==lot,
+            "After Cid's briefing, meet the squad at the parking lot");
+        var town = Target(683,"Balamb",CueKind.Exit);
+        var car = Scene(-2,40,town);
+        car.ExamCar = true;
+        car.OnFoot = false;
+        check(StoryNavigation.Targets(car).Single()==town && StoryNavigation.Targets(Scene(-2,40)).Count==0,
+            "Manual exam drive uses only the loaded Balamb entrance");
+        var deck = Target(400,"Deck door",CueKind.Exit);
+        check(StoryNavigation.Targets(Scene(260,60,deck)).Single()==deck &&
+            StoryNavigation.Targets(Scene(260,60)).Count==0 && StoryNavigation.Targets(Scene(260,45,deck)).Count==0,
+            "After the order to go outside, Story requires an active deck door");
+        var stairs = Target(400,"Stairway",CueKind.Object);
+        var street = Door(300,340);
+        check(StoryNavigation.Targets(Scene(315,65,stairs,street)).Single()==street &&
+            StoryNavigation.Targets(Scene(315,65,street)).Single()==street &&
+            StoryNavigation.Targets(Scene(315,70,street)).Single()==street &&
+            StoryNavigation.Targets(Scene(315,65,stairs)).Single()==stairs,
+            "Continue past the stairs, keep the street at the save point and after battle, respect a closed exit");
+        check(StoryNavigation.Targets(Scene(340,70,Door(300,315),Door(301,342))).Single().Destination==342 &&
+            StoryNavigation.Targets(Scene(342,70,Door(300,340),Door(301,344))).Single().Destination==344 &&
+            StoryNavigation.Targets(Scene(342,70,Door(300,340))).Count==0 &&
+            StoryNavigation.Targets(Scene(344,75,Door(300,342),Door(301,330))).Single().Destination==330,
+            "Story points up the Dollet streets before encounter triggers and never sends the party backwards");
         var student = Target(103, "Trepe Groupie 3", CueKind.Person, 118);
         var desk = Target(504, "Study panel", CueKind.Object, 209);
         var hall = Door(300, 139);

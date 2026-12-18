@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.224 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.225 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.224/WhispersOfBalamb-v0.1.224-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.224) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.225/WhispersOfBalamb-v0.1.225-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.225) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -56,13 +56,17 @@ In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use *
 
 After the Fire Cavern, go back to **Balamb Garden**. When Quistis asks you to change, use **Story** at each crossing. Follow **Garden entrance** through reception and Garden Hall toward the dormitory. In **Squall's room**, walk to **Bed**, confirm and choose **Get changed**. Follow Story back through **Dormitory common room** and **Dormitory exit** to the lobby scene.
 
+During the SeeD exam, **Story** leads from the briefing to the parking lot. After the driving instructions close, listen for the first turn. Select **Balamb** and turn on the beacon with **Delete**, **LT + A** or **L2 + Cross** for steering cues. You control the car. At the harbor, follow **Pier** and **Board the vessel**. After Seifer sends you outside, choose **Deck door**.
+
+In Dollet, choose **Save point** in **Objects** to walk up the stairs to it. For the mission, choose **Story**. Follow the streets toward Central Square. After an encounter, select the next target when control returns.
+
 **People** uses character names or roles. For example, the classroom includes Quistis and members of the Trepe fan club. Left and right for people sharing a role refer to their positions on screen.
 
 - **Home and End** change categories. **Page Up and Page Down** change targets. With Num Lock on, **numpad 7 and 1** change categories and **numpad 9 and 3** change targets.
 - **Delete** toggles a directional beacon. With the beacon alone you control movement.
 - **Shift + Delete** starts or stops auto-walk to a selection on foot. Move manually at any time to take over.
 - On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
-- Auto-walk stops after crossing a selected automatic exit. Confirm interactions yourself. If a route is blocked, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
+- Auto-walk stops after crossing a selected automatic exit. Confirm interactions yourself. It follows turns and stairs, tries to pass people and can wait up to three seconds for the route to clear. If it stops, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
 
 ## Battle
 

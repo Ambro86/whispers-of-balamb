@@ -58,6 +58,7 @@ internal sealed class FieldSnapshot
     internal WorldTerrain Terrain;
     internal int WorldYaw;
     internal bool OnFoot = true;
+    internal bool ExamCar;
     internal bool BellInReach;
     internal bool GalleryClockVisible;
     internal int ChicobosInView;
@@ -245,6 +246,12 @@ internal sealed class FieldReader
             memory.Byte(Transition, out byte transition) && transition == 0 &&
             memory.Word(CurrentField, out current) && current >= 74 && current != 75;
     }
+
+    internal bool IsStreetPause() =>
+        TryLoadedZone(out ushort id) && id == 340 &&
+        memory.Word(StoryProgress, out ushort story) && story == 70 &&
+        memory.Word(0x01CE4868, out ushort modal) && modal != 4 &&
+        memory.Byte(UserControlOff, out byte control) && control == 1;
 
     private bool IsPlayable() =>
         memory.Word(Mode, out ushort mode) && mode == 1 &&
@@ -1317,7 +1324,9 @@ internal sealed class FieldReader
             104 when IsLineActive(0) && memory.Word(StoryProgress, out ushort story) && story == 0xCD &&
                 memory.Byte(BalambRailFlags, out byte railFlags) && (railFlags & 2) != 0 =>
                 ("Train door", CueKind.Exit, new FieldPoint(-336, 826, 179)),
-            120 when IsLineActive(1) => ("Pier", CueKind.Exit, new FieldPoint(593, 500, 200)),
+            // The staff member at (604,488) stands on the middle of the pier
+            // crossing. Use the open part of that same active line.
+            120 when IsLineActive(1) => ("Pier", CueKind.Exit, new FieldPoint(456, 500, 200)),
             123 when IsLineActive(1) => ("Board the vessel", CueKind.Exit, new FieldPoint(-320, 1974, 326)),
             106 when IsLineActive(1) => ("World map", CueKind.Exit, new FieldPoint(4, 5938, 0)),
             137 when IsLineActive(1) => ("Second-floor hallway", CueKind.Exit, new FieldPoint(-2, -5475, 8341)),
@@ -1329,7 +1338,8 @@ internal sealed class FieldReader
             168 when IsLineActive(2) => ("Garden lobby", CueKind.Exit, new FieldPoint(-2530, -5417, 582)),
             170 when IsLineActive(5) => ("Garden Hall", CueKind.Exit, new FieldPoint(2773, -5308, 566)),
             172 when IsLineActive(0) => ("Elevator doors", CueKind.Exit, new FieldPoint(0, -2638, 1344)),
-            175 when IsLineActive(0) => ("Front gate", CueKind.Exit, new FieldPoint(272, -9165, 567)),
+            175 when IsLineActive(0) => (memory.Word(StoryProgress, out ushort briefing) && briefing == 36
+                ? "Parking lot" : "Front gate", CueKind.Exit, new FieldPoint(272, -9165, 567)),
             224 when IsLineActive(0) => ("Cafeteria entrance", CueKind.Exit, new FieldPoint(-3230, 0, -256)),
             228 when IsLineActive(1) => ("Dormitory entrance", CueKind.Exit, new FieldPoint(3765, 0, -23)),
             237 when IsLineActive(1) => ("Dormitory exit", CueKind.Exit, new FieldPoint(302, 5, 0)),
@@ -2263,7 +2273,7 @@ internal sealed class FieldReader
                 approach = reachableSpot;
             // The sliding sample on line 64 can merge with landmark 400
             // midway through walking. Keep the stable entrance throughout.
-            if (field == 237 && entity == 64 && targets.Exists(t => t.Id == 400 && t.Kind == CueKind.Exit))
+            if (((field, entity) is (237, 64) or (120, 155)) && targets.Exists(t => t.Id == 400 && t.Kind == CueKind.Exit))
                 continue;
             if (targets.Exists(target => target.Kind == kind && target.Location.Position.Distance(approach.Position) < 12))
                 continue;
@@ -3013,6 +3023,10 @@ internal sealed class FieldReader
         (343, 336) => "Pub upstairs",
         (343, 337) => "Pub office",
         (343, 345) => "Uphill street",
+        (315, 340) => "Street above the stairs",
+        (340, 342) => "Uphill street",
+        (342, 344) => "Road to Central Square",
+        (344, 330) => "Central Square",
         (344, 342) or (342, 340) => "Downhill street",
         (340, 315) => "Beach stairway",
         (339, 315) => "Dollet stairway",

@@ -261,7 +261,7 @@ internal sealed class WorldTerrain
         }
         var ground = new List<Face>();
         int flagOffset = vehicle == 50 ? 14 : 15;
-        byte passableMask = vehicle switch { 32 or 132 => 0x40, 48 => 0x20, 49 => 0x10, _ => 0x80 };
+        byte passableMask = vehicle switch { 32 or 33 or 132 => 0x40, 48 => 0x20, 49 => 0x10, _ => 0x80 };
         for (int index = 0; index < faces; index++)
         {
             int at = 16 * index;
