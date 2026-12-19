@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.226 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.227 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.226/WhispersOfBalamb-v0.1.226-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.226) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.227/WhispersOfBalamb-v0.1.227-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.227) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -50,9 +50,9 @@ DualShock 4 (PS4), DualSense and DualSense Edge can use USB or Bluetooth. The mo
 
 While holding **L2** or **LT**, browse with the D-pad and move manually with the left stick. You can release the trigger first without sending the held direction to the game. Release both, then press the D-pad again to move normally.
 
-From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. The Exits sound plays as you approach a crossing and once when you arrive. Change its volume in **Game Options > Accessibility**. Story may be empty when no route is confirmed.
+From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. The Exits sound plays as you approach a crossing and once when you arrive. Prism also reads the area name when it is available. Change its volume in **Game Options > Accessibility**. Story may be empty when no route is confirmed.
 
-On the **world map**, browse reachable destinations in all directions on the terrain the game has loaded. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. More destinations load as you travel. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
+On the **world map**, browse reachable destinations in all directions. Fixed entrances can stay in the list beyond the loaded terrain. The mod reads the world mesh from your installed game and checks the current story and travel mode. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. Nearby sounds stay local. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
 
 In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
 
@@ -70,13 +70,17 @@ In Dollet, choose **Save point** in **Objects** to walk up the stairs to it. For
 - On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
 - Auto-walk stops after crossing a selected automatic exit. Confirm interactions yourself. It follows turns and stairs, tries to pass people and can wait up to three seconds for the route to clear. If it stops, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
 
+In **Dollet’s Central Square**, select **Scout behind the cars** in Story. Walk into the upper right of the square to start the fight. After Squall gives the all-clear, select Seifer, talk to him and wait in the square. When the view changes, approach Seifer again and follow his orders. Select **Bridge** once the squad moves out.
+
+In **GF > Learn**, Prism says “Selected” for the ability currently earning AP. Move to a different ability and press Confirm to choose it. You will hear the new selection even if the cursor stays still.
+
 ## Battle
 
 With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left and Right select a party member. Up repeats HP. Down reads active effects. Battle time continues. LT + RT still flees.
 
 ## Beta coverage
 
-The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
+The scripted SeeD departure at the parking lot and gate uses Prism in every language. The movie description setting controls these lines. The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
 
 For controller reports, include the model, USB or Bluetooth, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version, the Sony controller family and input format when detected, the first controller navigation command and the first time each keyboard navigation action reaches the mod. If keyboard browsing fails, include your keyboard layout, screen reader and whether the Num Lock alternatives work.
 

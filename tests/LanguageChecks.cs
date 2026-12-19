@@ -46,6 +46,12 @@ internal static class LanguageChecks
             check(sink.Interrupt && sink.Last.Contains(table["speech"]["Story"]) &&
                 !sink.Last.Contains("Fire Cavern") && sink.Last.EndsWith("12. “Story.”") &&
                 catalog.Translate("Speech language") != "Speech language", lang + " navigation and quoted dialogue");
+            check(catalog.Translate("Selected: GFHP+10%") == table["speech"]["Selected"] + ": GFHP+10%" &&
+                catalog.Translate("Scout behind the cars.") != "Scout behind the cars." &&
+                catalog.Translate(ZoneAnnouncements.WaitHint(330,83)) != ZoneAnnouncements.WaitHint(330,83) &&
+                catalog.Translate(ZoneAnnouncements.Departure(220,38)) != ZoneAnnouncements.Departure(220,38) &&
+                catalog.Translate(ZoneAnnouncements.Departure(159,38)) != ZoneAnnouncements.Departure(159,38),
+                lang + " selected ability, Central Square, standby and departure speech");
             check(catalog.Describe("battleIfrit_001") && !sink.Interrupt &&
                 sink.Last == table["descriptions"]["battleIfrit_001"] &&
                 !catalog.Describe("absent") && catalog.EnemyKey("Ifrid") == "Ifrit",

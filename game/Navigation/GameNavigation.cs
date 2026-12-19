@@ -19,6 +19,7 @@ internal sealed class GameNavigation
     private const int BeaconVoice = -1;
     private const int EntranceVoice = -2;
     private readonly ZoneCues zones = new();
+    private readonly ZoneAnnouncements announcements = new();
     private readonly NavigationKeys keyboard = new(KeyIsDown);
     private readonly HashSet<NavigationAction> loggedKeys = new();
     private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story" };
@@ -102,25 +103,32 @@ internal sealed class GameNavigation
                     audio == null ? null : audio.PlayTriggerCue, accessibility);
                 var run = audio == null ? null : new GameNavigation(speech, audio, log, pad);
                 var reader = new FieldReader(memory);
-                var world = new WorldReader(memory);
+                var places = new TextWindowReader(memory);
+                var world = new WorldReader(memory, root, log);
                 bool HasFocus() => isEnabled() && ActiveWindowBelongsTo(game.Id);
                 while (!stop.IsCancellationRequested)
                 {
                     bool focused = HasFocus();
                     long now = clock.ElapsedMilliseconds;
                     int room = -1;
+                    int loaded = -1, stage = -1;
                     bool menu = focused && menus?.Update(now, HasFocus) == true;
                     if (focused && !menu && run != null &&
                         (reader.TryRead(out FieldSnapshot snapshot) ||
                          // An actor can turn between reading the mesh and validating the
                          // snapshot. Retry once, requiring fresh control and scene checks.
                          run.walking != null && run.field > 0 && reader.TryRead(out snapshot) ||
-                         world.TryRead(out snapshot, run.field == -2 && run.guiding ? run.selected : -1)) &&
+                         world.TryRead(out snapshot, run.field == -2 && run.guiding ? run.selected : -1) ||
+                         // Re-read a changing sector list once, with every original
+                         // mode, ground and movement check, before stopping the walk.
+                         run.walking != null && run.field == -2 && world.TryRead(out snapshot, run.selected)) &&
                         ActiveWindowBelongsTo(game.Id))
                     {
                         var action = pad?.Next(menus?.CanBrowseNavigation == true && HasFocus() ? snapshot.Id : 0)
                             ?? NavigationAction.None;
                         run.Update(snapshot, now, menus, action);
+                        loaded = snapshot.Id;
+                        stage = snapshot.StoryProgress;
                         if (menus?.CanDescribeRoom == true) room = snapshot.Id;
                     }
                     else if (focused && !menu && menus?.CanBrowseNavigation == true &&
@@ -138,10 +146,17 @@ internal sealed class GameNavigation
                         // Several Tomb corridors reuse the same field number on reload.
                         if (run != null && run.selected >= 0 && reader.IsChangingField()) run.ResetSelection();
                         if (run != null && run.field != -1 && focused && menus?.InField == true &&
-                            reader.TryLoadedZone(out ushort id) && id != run.field && HasFocus())
-                            run.EnterZone(id, now);
+                            reader.TryLoadedZone(out ushort id) && HasFocus())
+                        {
+                            if (id != run.field) run.EnterZone(id, now);
+                            loaded = id;
+                            stage = reader.LoadedStory();
+                        }
                         if (!focused) menus?.Clear();
                     }
+                    if (loaded != -1 && menus?.SettingsVisible == false && descriptions?.InMovie != true)
+                        run.announcements.Tick(loaded, stage, now, places, options.Values.CanPlay(DescriptionKind.Movie),
+                            menus.CanBrowseNavigation, priority.Busy, text => run.Speak(text, interrupt: false));
                     descriptions?.Tick(now, focused && HasFocus(), menus.SettingsVisible, menus.InField,
                         room, catalog.EnemyKey(menus.VisibleEnemy), priority.Busy);
                     int interval = run?.walking != null || menus?.NeedsFastPolling == true ? 8 : descriptions?.InMovie == true ? 22 :
@@ -197,6 +212,7 @@ internal sealed class GameNavigation
         announcedChicobos = candidateChicobos = 0;
         announcedGalleryClock = false;
         galleryClockRetry = 0;
+        announcements.Enter(id, now);
         if (zones.Arrive(from, id, now))
         {
             // One-way crossings don't always have a return target.
@@ -462,6 +478,11 @@ internal sealed class GameNavigation
             selected = -1;
             audio.Stop(BeaconVoice);
             if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
+            if (group == StoryGroup && ZoneAnnouncements.WaitHint(frame.Id, frame.StoryProgress) is string hint)
+            {
+                Speak(hint);
+                return;
+            }
             string scope = frame.Id == -2 ? "in this part of the world map." : "in this room.";
             Speak((group == StoryGroup ? "No current story targets " : "No reachable targets ") + scope);
             return;

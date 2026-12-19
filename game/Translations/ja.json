@@ -1,5 +1,11 @@
 {
   "speech": {
+    "Scout behind the cars": "車の後ろを偵察",
+    "Check the upper right of Central Square": "中央広場の右上を確認してください",
+    "Wait in Central Square for the patrol": "中央広場で巡回兵を待ってください",
+    "Squall, Zell and Seifer get into the car": "スコール、ゼル、サイファーが車に乗り込む",
+    "The car drives through the Garden gates": "車がガーデンの正門を通り抜ける",
+    "Inside the car": "車内",
     "Drive to Balamb": "バラムまで運転してください",
     "Steer right": "右にハンドルを切ってください",
     "Steer left": "左にハンドルを切ってください",

@@ -8,7 +8,7 @@ Polski. W menu Game Options wybierz Accessibility. Naciśnij dwa razy strzałkę
 
 Polish speech works with or without the separate Balamb.pl Remastered Steam 1.0 patch. To use the patch, choose English in the game launcher and Game language for speech. Restart the game after installing the translation. Changing speech alone leaves game text and character decoding alone.
 
-English uses the original voice recordings. Other languages send translated movie, credits, room and battle descriptions to your screen reader through Prism. Choose a suitable voice in your screen reader and use its rate and volume controls. Room and battle replay history is separate for each language.
+English uses the original voice recordings. Prism describes the scripted departure by car for the SeeD exam in all speech languages when movie descriptions are on. Other languages send translated movie, credits, room and battle descriptions to your screen reader through Prism. Choose a suitable voice in your screen reader and use its rate and volume controls. Room and battle replay history is separate for each language.
 
 Controller navigation
 
@@ -20,7 +20,11 @@ While browsing, you can still move with the left stick. Release the D-pad and tr
 
 From All targets, press Home or hold LT and press D-pad Left once for Story. Browse current story interactions and the next reachable exit toward them. The beacon and auto-walk use the same controls as in People and Exits. After crossing an exit, browse again in the next room. All categories include reachable destinations throughout the current room, even off screen. The Exits sound plays near a crossing and once when you enter another area. Adjust it in Game Options under Accessibility. Some scenes and routes have no confirmed target.
 
-While traveling on the world map, browse in every direction without turning the camera. All targets and Exits include reachable entrances on terrain the game has loaded. Outside Balamb Garden before the exam, choose Story and press Page Down or hold LT and press D-pad Down to find Fire Cavern. As you travel, more terrain loads. Close the full-screen map to resume navigation.
+Prism reads the area name on arrival alongside the exit sound. In Dollet’s Central Square, use Story to scout behind the cars, then talk to Seifer after the fight and wait. Approach Seifer again when the view changes. Choose Bridge when the squad moves out.
+
+In GF, Learn, the word Selected marks the ability currently earning AP. Confirm a different ability to hear the new choice.
+
+While traveling on the world map, browse in every direction without turning the camera. All targets and Exits can include reachable entrances beyond the loaded terrain. Your travel mode and story progress still apply. Outside Balamb Garden before the exam, choose Story and press Page Down or hold LT and press D-pad Down to find Fire Cavern. Close the full-screen map to resume navigation.
 
 People uses names and descriptive roles. When several people have the same role, left and right refer to their positions on the screen.
 

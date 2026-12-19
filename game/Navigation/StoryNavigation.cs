@@ -12,6 +12,7 @@ internal static class StoryNavigation
 
     internal static string SceneCrossing(int field, int script, int stage) => (field, script, stage) switch
     {
+        (330, 69, 81) => "Scout behind the cars",
         (139, 112, 16 or 17 or 19) => "Continue along the hallway",
         (159, 81, >= 16 and <= 30) => "Meet Quistis at the gate",
         (159, 89, 135) => "Continue through the gate",
@@ -134,7 +135,7 @@ internal static class StoryNavigation
         };
         return s switch
         {
-            65 => 315, 70 => 342, 75 => 344, 80 => 330, 84 => 332, 92 => 322,
+            65 => 315, 70 => 342, 75 => 344, >= 80 and <= 83 => 330, 84 => 332, 92 => 322,
             95 => 323, 100 or 105 => 307, 110 => 309, 122 or 125 => 340,
             216 => 817, 217 => 820, 218 => 821, 220 => 757, 222 => 736,
             223 or 226 => 717, 224 => 719, 235 => 895, 245 => 893, 270 => 926,
@@ -177,7 +178,8 @@ internal static class StoryNavigation
         (129, >= 16 and < 21) => t.Script is 46 or 54,
         (240 or 241, 33) => t.Label == "Bed",
         (175, 34) => t.Label == "Quistis",
-        (330, >= 80 and < 84) => t.Script == 29,
+        (330, 82) => t.Script == 29,
+        (332, 84) => t.Script == 42,
         (315, 65) => t.Label == "Stairway",
         (312, 122) => t.Label == "Lift down",
         (339, >= 122 and < 135) => t.Script == 22,
@@ -265,7 +267,8 @@ internal static class StoryNavigation
         (315, 65 or 70) => t.Destination == 340,
         (340, 70) => t.Destination == 342,
         (342, 70 or 75) => t.Destination == 344,
-        (344, 75 or 80) => t.Destination == 330,
+        (344, 75 or >= 80 and <= 83) => t.Destination == 330,
+        (332, 92) => t.Id == 400 && t.Label == "Bridge" || t.Script == 101 || t.Destination == 321,
         (307, 105 or 110) => t.Label == "Tower entrance",
         (310, 122 or 125) => t.Label == "Tower exit",
         (327, 100 or 105) => t.Label == "Path to the tower",

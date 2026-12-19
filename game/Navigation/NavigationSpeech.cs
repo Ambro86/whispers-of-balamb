@@ -19,6 +19,7 @@ internal static class NavigationSpeech
     {
         string action = (frame.Id, frame.StoryProgress, target.Label) switch
         {
+            (330, 81, "Scout behind the cars") => "Check the upper right of Central Square.",
             (175, 36, "Parking lot") => "Meet your squad at the car.",
             (120, 40, "Pier") => "Head for the vessel.",
             (260, _, "Deck door") => "Go outside to the deck.",
@@ -37,6 +38,7 @@ internal static class NavigationSpeech
     internal static string Arrival(FieldSnapshot frame, FieldTarget target)
     {
         string text = "Reached " + frame.SpokenLabel(target) + ".";
+        if (frame.Id == 330 && target.Script == 48) return text;
         // The game supplies its own tutorial at the first save point.
         return target.Kind == CueKind.Person ? text + " Press Confirm to talk." : text;
     }

@@ -7,7 +7,7 @@ internal sealed class WorldTerrain
 {
     private const uint ResidentSectors = 0x02040340;
     private const uint TerrainBuffer = 0x00C75D04;
-    private const int SectorBytes = 0x9000;
+    private const int SectorBytes = WorldArchive.SectorSize;
     private const int BlockUnits = 2048;
     private const int Grid = 256;
     private const int XSpan = 0x40000;
@@ -20,14 +20,20 @@ internal sealed class WorldTerrain
     private readonly uint vehicle;
     private readonly Dictionary<(int Column, int Row), List<Face>> blocks = new();
 
-    private WorldTerrain(GuestMemory memory, Dictionary<int, uint> sectors, uint vehicle)
+    private readonly WorldArchive archive;
+    private readonly byte events;
+
+    internal WorldTerrain(GuestMemory memory, Dictionary<int, uint> sectors, uint vehicle,
+        WorldArchive archive, byte events)
     {
+        this.archive = archive;
+        this.events = events;
         this.memory = memory;
         this.sectors = sectors;
         this.vehicle = vehicle;
     }
 
-    internal static WorldTerrain Read(GuestMemory memory, uint vehicle = 128)
+    internal static WorldTerrain Read(GuestMemory memory, uint vehicle = 128, WorldArchive archive = null)
     {
         if (!memory.Dword(TerrainBuffer, out uint storage) || storage is < 0x00400000 or > 0x7F000000 ||
             !memory.Dword(ResidentSectors, out uint pointer) || pointer == 0) return null;
@@ -45,7 +51,8 @@ internal sealed class WorldTerrain
             pointer = BitConverter.ToUInt32(node, 0);
         }
 
-        return sectors.Count == 0 ? null : new WorldTerrain(memory, sectors, vehicle);
+        if (!memory.Byte(0x02036bb6, out byte events)) archive = null;
+        return sectors.Count == 0 ? null : new WorldTerrain(memory, sectors, vehicle, archive, events);
     }
 
     internal bool TryGround(FieldPoint point, out FieldPoint ground, out bool entrance)
@@ -112,6 +119,7 @@ internal sealed class WorldTerrain
         return distance <= (playerHeight ? 16 : double.MaxValue);
     }
 
+    private byte Mask => vehicle switch { 32 or 33 or 132 => 0x40, 48 => 0x20, 49 => 0x10, _ => 0x80 };
     internal bool Traversable(FieldPoint start, FieldPoint end)
     {
         if (vehicle == 50) return true;
@@ -169,6 +177,38 @@ internal sealed class WorldTerrain
         else if (Traversable(start, end)) return new List<FieldPoint> { end };
 
         if (!TryGridPoint(start, out FieldPoint origin) || !useRange && !TryGridPoint(end, out finish)) return null;
+
+        if (archive != null && !useRange && start.PlanarDistance(end) > BlockUnits)
+        {
+            for (int attempt = 0; attempt < 48; attempt++)
+            {
+                if (!archive.TryPath(origin, finish, Mask, events, out var steps)) break;
+                if (steps == null) return null;
+                var leg = new List<FieldPoint> { origin };
+                FieldPoint at = origin;
+                bool blocked = false;
+                foreach (var step in steps)
+                {
+                    if (!TryGround(new FieldPoint(step.X, step.Y, at.Z), out var next, out _))
+                    {
+                        blocked = true;
+                        break;
+                    }
+                    if (!Traversable(at, next))
+                    {
+                        archive.ExcludeEdge(at, step);
+                        blocked = true;
+                    }
+                    leg.Add(next);
+                    at = next;
+                }
+                if (leg.Count != steps.Count + 1) break;
+                if (blocked) continue;
+                if (!Traversable(at, end)) break;
+                leg.Add(end);
+                return Shorten(start, leg);
+            }
+        }
 
         var previous = new Dictionary<FieldPoint, FieldPoint>();
         var costs = new Dictionary<FieldPoint, double> { [origin] = 0 };
@@ -229,7 +269,19 @@ internal sealed class WorldTerrain
         for (int index = 0; index < path.Count;)
         {
             int next = path.Count - 1;
-            while (next > index && !Traversable(start, path[next])) next--;
+            if (path.Count > 48)
+            {
+                // Long paths can contain hundreds of samples. Grow a clear
+                // segment geometrically instead of testing every distant point.
+                next = index;
+                for (int span = 1; next + 1 < path.Count; span *= 2)
+                {
+                    int limit = Math.Min(index + span, path.Count - 1);
+                    if (!Traversable(start, path[limit])) break;
+                    next = limit;
+                }
+            }
+            else while (next > index && !Traversable(start, path[next])) next--;
             start = path[next];
             result.Add(start);
             index = next + 1;
@@ -239,8 +291,18 @@ internal sealed class WorldTerrain
 
     private List<Face> ReadBlock(int column, int row)
     {
-        if (!sectors.TryGetValue(row / 4 * 32 + column / 4, out uint sector) ||
-            !memory.Dword(sector + (uint)(4 + 4 * (row % 4 * 4 + column % 4)), out uint offset)) return null;
+        int number = row / 4 * 32 + column / 4;
+        int block = 4 + 4 * (row % 4 * 4 + column % 4);
+        if (!sectors.TryGetValue(number, out uint sector))
+        {
+            if (archive == null) return null;
+            ReadOnlySpan<byte> bytes = archive.Get(number, events);
+            int at = BitConverter.ToInt32(bytes[block..]) & ~3;
+            if (at is < 68 or > SectorBytes - 4) return null;
+            return Decode(bytes[at], bytes[at + 1], bytes[(at + 4)..]);
+        }
+        // A failed live read is never replaced with archival data.
+        if (!memory.Dword(sector + (uint)block, out uint offset)) return null;
         offset &= ~3u;
         if (offset is < 68 or > SectorBytes - 4) return null;
 
@@ -252,16 +314,22 @@ internal sealed class WorldTerrain
         var data = new byte[length];
         if (!memory.Read(sector + offset + 4, data, data.Length)) return null;
 
+        return Decode(faces, vertices, data);
+    }
+
+    private List<Face> Decode(int faces, int vertices, ReadOnlySpan<byte> data)
+    {
+        if (faces == 0 || vertices < 3 || 16 * faces + 8 * vertices > data.Length) return null;
         var points = new FieldPoint[vertices];
         for (int index = 0; index < vertices; index++)
         {
             int at = 16 * faces + 8 * index;
-            points[index] = new FieldPoint(BitConverter.ToInt16(data, at), BitConverter.ToInt16(data, at + 4),
-                BitConverter.ToInt16(data, at + 2));
+            points[index] = new FieldPoint(BitConverter.ToInt16(data[at..]), BitConverter.ToInt16(data[(at + 4)..]),
+                BitConverter.ToInt16(data[(at + 2)..]));
         }
         var ground = new List<Face>();
         int flagOffset = vehicle == 50 ? 14 : 15;
-        byte passableMask = vehicle switch { 32 or 33 or 132 => 0x40, 48 => 0x20, 49 => 0x10, _ => 0x80 };
+        byte passableMask = Mask;
         for (int index = 0; index < faces; index++)
         {
             int at = 16 * index;

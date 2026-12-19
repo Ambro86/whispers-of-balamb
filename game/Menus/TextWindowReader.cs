@@ -514,6 +514,34 @@ internal sealed class TextWindowReader
         return ButtonActions[slot];
     }
 
+    // The pause menu and save screen resolve SETPLACE through the current
+    // language's AREAMES bank. Names may include compressed place-name tokens.
+    internal string CurrentArea(bool world)
+    {
+        if (!memory.Word(0x01cfdc5c, out ushort id) || id == 0 || world && id >= 65 ||
+            !memory.Dword(0x01d2bb48, out uint bank) || bank is < 0x400000 or > 0x7ffe0000 ||
+            !memory.Word(bank, out ushort count) || count > 512 || id >= count ||
+            !memory.Word(bank + 2 + 2u * id, out ushort offset) || offset < 2 * (count + 1)) return null;
+        var text = new byte[80];
+        if (!memory.Read(bank + offset, text, text.Length)) return null;
+        var value = new StringBuilder();
+        for (int at = 0; at < text.Length; at++)
+        {
+            int code = text[at];
+            if (code == 0)
+            {
+                string label = value.ToString().Trim();
+                return label.Length > 0 && label.Trim('?').Length > 0 &&
+                    memory.Word(0x01cfdc5c, out ushort check) && check == id ? label : null;
+            }
+            if (code >= 0x20) value.Append(MenuFrameReader.DecodeCell(code - 0x20));
+            else if (code is 0x0e or 0x0f && ++at < text.Length &&
+                TryReadSharedText(code, text[at], out string shared)) value.Append(shared);
+            else return null;
+        }
+        return null;
+    }
+
     private bool TryReadSharedText(int code, int argument, out string label)
     {
         label = null;

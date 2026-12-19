@@ -247,6 +247,8 @@ internal sealed class FieldReader
             memory.Word(CurrentField, out current) && current >= 74 && current != 75;
     }
 
+    internal int LoadedStory() => memory.Word(StoryProgress, out ushort stage) ? stage : -1;
+
     internal bool IsStreetPause() =>
         TryLoadedZone(out ushort id) && id == 340 &&
         memory.Word(StoryProgress, out ushort story) && story == 70 &&

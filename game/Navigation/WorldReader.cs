@@ -187,7 +187,13 @@ internal sealed class WorldReader
     private readonly byte[] translation = new byte[12];
     private readonly byte[] worldActor = new byte[(int)WorldActorSize];
 
-    internal WorldReader(GuestMemory memory) => this.memory = memory;
+    private readonly Lazy<WorldArchive> archive;
+
+    internal WorldReader(GuestMemory memory, string root = null, Action<string> log = null)
+    {
+        this.memory = memory;
+        archive = new Lazy<WorldArchive>(() => WorldArchive.Open(root, log));
+    }
 
     private bool IsPlayable(out uint vehicle)
     {
@@ -212,17 +218,20 @@ internal sealed class WorldReader
         bool ridingChocobo = vehicle == 49;
         bool piloting = vehicle is 48 or 50;
         FieldPoint player = ReadPoint(position);
-        // The camera controls nearby sounds. Browse the resident terrain in every
-        // direction, including the land behind the party and beyond the horizon.
+        // The camera only controls nearby sounds. The current state and
+        // terrain, including static destinations beyond the stream, control travel.
         if (!memory.Read(CameraMatrix, matrix, matrix.Length) ||
             !memory.Read(CameraTranslation, translation, translation.Length) ||
             // RT interpolates between the two views while the game still accepts movement.
             !memory.Word(0x01CA92E4, out ushort zoom) || zoom is < 640 or > 1024 ||
             !memory.Word(driving || piloting ? VehicleHeading : WorldHeading, out ushort yaw) || yaw > 4095) return false;
 
-        WorldTerrain terrain = WorldTerrain.Read(memory, vehicle);
-        if (terrain == null || !terrain.TryPlayerGround(player, out FieldPoint ground) || !Visible(player, player, zoom))
+        WorldTerrain terrain = WorldTerrain.Read(memory, vehicle, archive.Value);
+        if (terrain == null || !terrain.IsResident(player) || !terrain.TryPlayerGround(player, out FieldPoint ground))
             return false;
+        // On a 2048-unit block boundary the camera translation can still refer
+        // to the previous block. Suppress spatial cues for that sample only.
+        bool cameraReady = Visible(player, player, zoom);
 
         var targets = new List<FieldTarget>();
         if (!memory.Word(WorldStory, out ushort story) || vehicle == 33 && story != 40) return false;
@@ -368,7 +377,7 @@ internal sealed class WorldReader
         }
 
         foreach (FieldTarget target in targets)
-            target.InWorldCamera = Visible(player, target.CuePoint ?? target.Location.Position, zoom);
+            target.InWorldCamera = cameraReady && Visible(player, target.CuePoint ?? target.Location.Position, zoom);
 
         if (!IsPlayable(out uint currentVehicle) || currentVehicle != vehicle || !memory.Read(Position, position, position.Length) ||
             player.PlanarDistance(ReadPoint(position)) > 128 ||
@@ -572,7 +581,7 @@ internal sealed class WorldReader
         if (!memory.Dword(slotAddress, out uint slot) || !TryReadWorldActorCount(out uint count) || slot >= count ||
             !TryReadWorldActor(WorldActors + slot * WorldActorSize, firstType, lastType,
                 out FieldPoint actor, requireDrawn) ||
-            !terrain.TryGround(actor, out FieldPoint ground, out _) || Math.Abs(ground.Z - actor.Z) >= 200 ||
+            !terrain.IsResident(actor) || !terrain.TryGround(actor, out FieldPoint ground, out _) || Math.Abs(ground.Z - actor.Z) >= 200 ||
             !memory.Dword(slotAddress, out uint liveSlot) || liveSlot != slot)
             return null;
         return ground;
@@ -586,7 +595,7 @@ internal sealed class WorldReader
         {
             uint address = WorldActors + slot * WorldActorSize;
             if (!TryReadWorldActor(address, TimeCompressionPortal, TimeCompressionPortal, out FieldPoint portal) ||
-                !terrain.TryGround(portal, out FieldPoint approach, out _)) continue;
+                !terrain.IsResident(portal) || !terrain.TryGround(portal, out FieldPoint approach, out _)) continue;
 
             targets.Add(new FieldTarget(800 + (int)slot, "Time compression portal", CueKind.Exit,
                 new MeshLocation(approach, -1), 96));
@@ -634,7 +643,7 @@ internal sealed class WorldReader
         if (!TryReadWorldActor(address, 0x5e, 0x5e, out FieldPoint sprite) || worldActor[0x12] != 0xff)
             return null;
         if (player.PlanarDistance(sprite) > 10240 || !Visible(player, sprite, zoom) ||
-            !terrain.TryGround(sprite, out FieldPoint ground, out _) || Math.Abs(sprite.Z - ground.Z) > 32 ||
+            !terrain.IsResident(sprite) || !terrain.TryGround(sprite, out FieldPoint ground, out _) || Math.Abs(sprite.Z - ground.Z) > 32 ||
             !memory.Dword(CactuarSlot, out uint liveSlot) || liveSlot != slot ||
             !memory.Dword(CactuarPhase, out uint livePhase) || livePhase is not (2 or 3) ||
             !memory.Byte(address + 0x24, out byte stillDrawn) || stillDrawn != 1)

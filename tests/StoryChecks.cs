@@ -16,6 +16,39 @@ internal static class StoryChecks
             Player = new MeshLocation(new FieldPoint(0, 0, 100), 0)
         };
         FieldTarget Door(int id, int dest, int x = 0) => Target(id, "Exit", CueKind.Exit, destination: dest, x: x);
+        var scout = Target(501, "Scout behind the cars", CueKind.Exit, 69);
+        scout.StoryOnly = true;
+        var captain = Target(102, "Seifer", CueKind.Person, 29);
+        var dog = Target(105, "Dog", CueKind.Person, 48);
+        var searching = Scene(330,81,captain,dog,scout);
+        check(StoryNavigation.Targets(searching).Single() == scout &&
+            !GameNavigation.Browse(searching, 1).Contains(scout) && !searching.CanPlayProximity(scout) &&
+            StoryNavigation.Targets(Scene(330,81,captain,dog)).Count == 0,
+            "Only an active scouting line can lead Story behind the cars");
+        check(StoryNavigation.Targets(Scene(330,82,captain,dog,scout)).Single() == captain &&
+            !NavigationSpeech.Arrival(searching, dog).Contains("Confirm"),
+            "After scouting return to Seifer and avoid offering a conversation with the moving dog");
+        check(StoryNavigation.Targets(Scene(330,83,captain,dog,scout)).Count == 0 &&
+            ZoneAnnouncements.WaitHint(330,83) != null && ZoneAnnouncements.WaitHint(330,82) == null &&
+            ZoneAnnouncements.WaitHint(332,84) == null, "Wait cue is confined to standby");
+        var follow = Target(102, "Seifer", CueKind.Person, 42);
+        var bridge = Target(400, "Bridge", CueKind.Exit);
+        check(StoryNavigation.Targets(Scene(332,84,bridge,follow)).Single() == follow &&
+            StoryNavigation.Targets(Scene(332,92,bridge,follow)).Single() == bridge &&
+            StoryNavigation.Targets(Scene(321,92,Door(301,322))).Single().Destination == 322,
+            "Second view of Central Square, bridge and mountain route follow the order to move out");
+        check(ZoneAnnouncements.Departure(220,38) != null && ZoneAnnouncements.Departure(159,38) != null &&
+            ZoneAnnouncements.Departure(220,36) == null && ZoneAnnouncements.Departure(159,33) == null,
+            "SeeD departure uses the two scripted fields only at the exam stage");
+        check(PartyMenuDetails.IsLearning(87,87,"GFHP+10%","GFHP+10%") &&
+            !PartyMenuDetails.IsLearning(87,83,"GFHP+10%","SumMag+10%") &&
+            !PartyMenuDetails.IsLearning(87,87,"GFHP+10%","SumMag+10%") &&
+            !PartyMenuDetails.IsLearning(87,83,"GFHP+10%","GFHP+10%") &&
+            !PartyMenuDetails.IsLearning(255,255,"",""), "Learn selection requires both matching ids and rendered labels");
+        check(WorldArchive.Sector(274,0) == 274 && WorldArchive.Sector(274,8) == 827 &&
+            WorldArchive.Sector(275,8) == 828 && WorldArchive.Sector(276,8) == 276 &&
+            WorldArchive.Sector(572,1) == 823 && WorldArchive.Sector(246,32) == 832 &&
+            WorldArchive.Sector(361,64) == 834, "World story flags select the active terrain including Garden");
         var teacher = Target(102, "Quistis", CueKind.Person, 89, x: 165);
         var lot = Target(500,"Parking lot",CueKind.Exit);
         check(StoryNavigation.Targets(Scene(175,36,lot,teacher)).Single()==lot,

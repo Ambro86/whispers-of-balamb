@@ -506,10 +506,22 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
                 return null;
 
             string ap = ReadLine(rows, selected.Y + 4, 280, 357);
-            return selected with { Text = selected.Text + FormatProgress(ap) };
+            // The Learn cursor moves independently of the ability receiving AP.
+            // The game's confirm handler copies the row id into GF+0x40 without
+            // moving the cursor. Verify both that id and the rendered Learning line.
+            uint index = (uint)(11 * page + row);
+            bool learning = memory.Byte(owner.Module + 0x31, out byte active) && active < 16 &&
+                memory.Dword(0x01d7daa0, out uint count) && count <= 22 && index < count &&
+                memory.Byte(0x01d7d9f0 + index * 8, out byte ability) &&
+                memory.Byte(GuardianForces + active * 0x44u + 0x40, out byte current) &&
+                IsLearning(ability, current, selected.Text, ReadLine(rows, 186, 46, 144));
+            return selected with { Text = (learning ? "Selected: " : "") + selected.Text + FormatProgress(ap) };
         }
         return ReadHelpAndFocus(owner, rows, cursors, 38);
     }
+
+    internal static bool IsLearning(byte ability, byte current, string label, string learning) =>
+        current is > 0 and < 255 && ability == current && !string.IsNullOrWhiteSpace(label) && label == learning;
 
     internal bool GuardianForceLearningHasPages() =>
         memory.Dword(0x01d7daa0, out uint count) && count is >= 12 and <= 22;

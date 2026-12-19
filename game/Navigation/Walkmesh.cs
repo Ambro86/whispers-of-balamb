@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ff8.Accessibility.Navigation;
 
-internal readonly struct FieldPoint
+internal readonly record struct FieldPoint
 {
     internal readonly double X, Y, Z;
 
