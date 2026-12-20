@@ -11,4 +11,5 @@ StoryChecks.Run(Check);
 WorldChecks.Run(Check);
 LanguageChecks.Run(Check);
 BattlePartyChecks.Run(Check);
+ChaseChecks.Run(Check);
 Console.WriteLine($"{count} checks passed.");

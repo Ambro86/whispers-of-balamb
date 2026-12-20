@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.228 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.229 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.228/WhispersOfBalamb-v0.1.228-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.228) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.229/WhispersOfBalamb-v0.1.229-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.229) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -75,13 +75,21 @@ In **Dollet’s Central Square**, select **Scout behind the cars** in Story. Wal
 
 In **GF > Learn**, Prism says “Selected” for the ability currently earning AP. Move to a different ability and press Confirm to choose it. You will hear the new selection even if the cursor stays still.
 
+### Dollet evacuation
+
+During the escape, Prism gives the forward direction and your position on the screen. Story includes the mountain path beyond the tower. On the steep path, hold Cancel to walk downhill. The machine has a directional double knock that speeds up as it approaches. A lower sound means it is behind you. Adjust Notifications to change its volume.
+
+On the bridge, run right through the first jump. Turn left at the first landing, then turn right when the machine jumps back. Rising notes signal a jump and falling notes signal a landing. The cues leave the controls and countdown unchanged.
+
 ## Battle
+
+Choosing a target reads the enemy name even with the optional target list closed. A number distinguishes targets in a group. In Status, open the Limit Break page and move the cursor to read a setting, finisher or learned move. Zell’s commands use action names such as Cancel and Confirm. A plus sign means to press the two controls together.
 
 With the party visible, hold **LT or L2** for current and maximum HP. D-pad Left and Right select a party member. Up repeats HP. Down reads active effects. Battle time continues. LT + RT still flees.
 
 ## Beta coverage
 
-The scripted SeeD departure at the parking lot and gate uses Prism in every language. The movie description setting controls these lines. The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected in the target list to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
+The scripted SeeD departure at the parking lot and gate uses Prism in every language. The movie description setting controls these lines. The 399 recorded clips include 365 lines for 104 movie tracks, 20 lines for the credits, nine early room descriptions and five enemy descriptions. Leave an enemy selected to hear a supported description. Movies replay on each viewing. Rooms and enemies play once per speech language until reset. More rooms, battles, routes and menu states need player testing.
 
 For controller reports, include the model, USB or Bluetooth, whether Steam Input is enabled and what you hear when you hold LT or L2 while you can move. The log records the mod version, the Sony controller family and input format when detected, the first controller navigation command and the first time each keyboard navigation action reaches the mod. If keyboard browsing fails, include your keyboard layout, screen reader and whether the Num Lock alternatives work.
 

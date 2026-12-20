@@ -316,10 +316,10 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         if (!memory.Word(owner.Module + 0x2c, out ushort slide) || slide != 0) return null;
         if (page == 3)
         {
-            if (memory.Byte(owner.Module + 0x36, out byte character) && character == 4 &&
-                memory.Word(StatusModeFlags, out ushort flags) && (flags & 0x80) == 0)
+            if (!memory.Byte(owner.Module + 0x36, out byte character) || character > 10) return null;
+            if (character == 4 && memory.Word(StatusModeFlags, out ushort flags) && (flags & 0x80) == 0)
                 return ReadAngeloStatus(owner, rows, cursors);
-            return ReadPage(owner, rows, cursors, false);
+            return ReadLimitStatus(owner, rows, cursors, character);
         }
         if (cursors.Count != 0) return ReadHelpAndFocus(owner, rows, cursors, 38);
         string name = ReadLine(rows, 57, 79, 170);
@@ -373,6 +373,104 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         else return ReadPage(owner, rows, cursors, false);
 
         return new MenuFocus(owner, 0, page, string.Join(". ", detail));
+    }
+
+    // The fourth Status page has its own hand, over a still-rendered stat sheet.
+    // 4ce8a0 packs only learned entries. 4ce080 indexes that list after the
+    // setting rows, and keeps a separate cursor for each character.
+    private MenuFocus? ReadLimitStatus(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors, byte character)
+    {
+        if (!memory.Word(owner.Module + 0x34, out ushort open) || open != 0x1000 ||
+            !memory.Byte(0x01d7d7a0, out byte id) || id > 10 ||
+            !memory.Byte(0x01cfe0f0 + character * 0x98u, out byte actual) || id != actual ||
+            !memory.Byte(0x01d7d7a4, out byte layout) || layout > 3 ||
+            !memory.Byte(0x01d7d7a5, out byte count) || count > 36) return null;
+
+        string name = ReadLine(rows, 57, 79, 170);
+        if (name.Length == 0) return null;
+        string context = name + ". Limit Break.";
+        if (count == 0 && cursors.Count == 0)
+            return new MenuFocus(owner, 0, 3, context + " No entries.");
+        uint selection = owner.Module + 0x41u + id;
+        if (cursors.Count != 1 || !memory.Byte(selection, out byte index) || index >= count) return null;
+        var hand = cursors[0];
+        bool setting = layout == 0 && index < 4 || layout == 1 && index == 0;
+        int column = layout is 0 or 3 ? index % 2 : 0;
+        int line = (layout is 0 or 3 ? index / 2 : index) - (layout == 0 ? 2 : layout == 1 ? 1 : 0);
+        if (setting)
+        {
+            if (hand.X != 48 || hand.Y != (layout == 0 ? 125 + index / 2 * 17 : 60)) return null;
+        }
+        else
+        {
+            if (!memory.Word(0x01d7d7ac, out ushort left) || !memory.Word(0x01d7d7ae, out ushort top) ||
+                !memory.Word(0x01d7d7b0, out ushort width) || !memory.Word(0x01d7d7b2, out ushort height) ||
+                hand.X != left + column * width || hand.Y != top + line * height) return null;
+        }
+
+        string label = rows.FirstOrDefault(row => row.X == hand.X && row.Y == hand.Y).Text;
+        if (string.IsNullOrWhiteSpace(label)) return null;
+        if (setting)
+        {
+            string value = LimitSetting(rows, hand.Y);
+            if (value == null) return null;
+            label += ", " + value;
+        }
+        else if (layout == 1 && id == 1 && ReadDuelInputs(index, label) is string buttons)
+            label += ". " + buttons;
+
+        string help = ReadLine(rows, 38, 40, 365);
+        if (!memory.Byte(selection, out byte current) || current != index ||
+            !memory.Byte(owner.Module + 0x39, out byte page) || page != 3 ||
+            !memory.Byte(owner.Module + 0x36, out byte live) || live != character) return null;
+        return new MenuFocus(owner, hand.X, hand.Y, help.Length == 0 ? label : label + ". " + help, context);
+    }
+
+    internal static string LimitSetting(List<MenuText> rows, int y)
+    {
+        // The highlighted choice has palette 7. Auto can disable both indicator choices.
+        // Card on the underlying main menu also occupies Y 60, at X 277.
+        var options = rows.Where(row => row.Y == y && row.X is >= 208 and < 360 && row.X != 277).ToArray();
+        if (options.Length != 2) return null;
+        if (options.All(row => row.Palette == 0x3812)) return "unavailable";
+        return options.Count(row => row.Palette == 0x39d2) == 1
+            ? options.First(row => row.Palette == 0x39d2).Text : null;
+    }
+
+    private string ReadDuelInputs(byte index, string renderedName)
+    {
+        if (index is < 1 or > 10 || !memory.Byte(0x01d7d750u + index - 1, out byte move) || move >= 10)
+            return null;
+        uint record = BattleActionSpeech.DuelMoves + (uint)move * 0x20;
+        if (!memory.Word(record, out ushort offset) || offset == 0xffff ||
+            !memory.Dword(BattleActionSpeech.DuelNames, out uint bank) ||
+            !windows.TryReadLabel(BattleActionSpeech.KernelNames + bank + offset, out string name) ||
+            name != renderedName) return null;
+        var words = new ushort[5];
+        for (int i = 0; i < words.Length; i++)
+            if (!memory.Word(record + 0x10 + (uint)i * 2, out words[i])) return null;
+        return DuelInputs(words);
+    }
+
+    internal static string DuelInputs(ReadOnlySpan<ushort> words)
+    {
+        // Match 4cd190. Bits 8-11 are flags, including a simultaneous second icon.
+        var steps = new List<string>(5);
+        foreach (ushort word in words)
+        {
+            if (word == 0xffff) break;
+            int mask = word & 0xf0ff;
+            if (BitOperations.PopCount((uint)mask) != ((word & 0x800) == 0 ? 1 : 2)) return null;
+            var icons = new List<string>(2);
+            for (int bit = 0; bit < 16; bit++)
+            {
+                if ((mask & (1 << bit)) == 0) continue;
+                if (TextWindowReader.DuelControlName((byte)(0x80 + bit)) is not string action) return null;
+                icons.Add(action);
+            }
+            steps.Add(string.Join(" + ", icons));
+        }
+        return steps.Count == 0 ? null : string.Join(", ", steps);
     }
 
     private MenuFocus? ReadAngeloStatus(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors)

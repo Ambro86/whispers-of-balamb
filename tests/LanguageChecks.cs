@@ -34,6 +34,11 @@ internal static class LanguageChecks
         {
             catalog.Select(i);
             string lang = SpeechCatalog.Codes[i];
+            check(new[] { "Walk down", "Jumping right", "Run left", "Landed right", "Run right",
+                    "Jumping left", "Landed left", "Keep right", "You", "upper left", "Limit Break",
+                    "No entries", "Cancel", "Confirm" }.All(key => !string.IsNullOrWhiteSpace(catalog.Translate(key)) &&
+                        catalog.Translate(key) != key),
+                lang + " evacuation and Limit Break prompts");
             using var stream = typeof(SpeechCatalog).Assembly.GetManifestResourceStream("Whispers." + lang + ".json");
             var table = JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,string>>>(stream);
             var current = table["descriptions"].Keys.OrderBy(s => s).ToArray();

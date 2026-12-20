@@ -1849,13 +1849,24 @@ internal sealed class MenuSpeech
             for (int index = 0; index < 8; ++index)
             {
                 if ((targets & (1 << index)) == 0) continue;
+                if (index < 3)
+                {
+                    selected.Add(ReadBattlePartyTarget(index, out _));
+                    continue;
+                }
+                // With the optional name list closed, bind the rendered target
+                // hand to the same live combatant descriptor used by popups.
                 string namedEnemy = ReadSelectedUltimeciaBodyName(index, selectable, bothUltimeciaTargetsListed) ?? enemyName;
+                if (namedEnemy == null && (selectableEnemies & (1 << index)) != 0 &&
+                    memory.Dword(BattleCombatants + (uint)index * 0xd0, out uint model))
+                    namedEnemy = ReadCombatantName((byte)index, model, out _);
                 if (namedEnemy != null && distinguishEnemies)
                     namedEnemy = $"{namedEnemy}, target {index - 2}";
-                selected.Add(index < 3 ? ReadBattlePartyTarget(index, out _) :
-                    norgOrbs.DescribeTarget(index) ?? namedEnemy ?? "enemy " + (index - 2));
+                selected.Add(norgOrbs.DescribeTarget(index) ?? namedEnemy ?? "enemy " + (index - 2));
             }
-            if (!memory.Byte(BattleTargets, out current) || current != targets) return null;
+            if (!memory.Byte(BattleTargets, out current) || current != targets ||
+                (selectableEnemies != 0 && (!memory.Byte(BattleSelectableCombatants, out byte stillActive) ||
+                    stillActive != selectable))) return null;
             focus = new MenuFocus(owner, targets, 0, "Target. " + string.Join(", ", selected));
         }
         else
@@ -2082,19 +2093,26 @@ internal sealed class MenuSpeech
     private string ReadBattlePopupTarget(byte slot, uint drawnCombatant)
     {
         int target = slot - 2;
+        string name = ReadCombatantName(slot, drawnCombatant, out byte visible);
+        if (name == null) return $"Target {target}";
+        int nonParty = visible & 0xf8;
+        return (nonParty & (nonParty - 1)) == 0 ? name : $"{name}, target {target}";
+    }
+
+    private string ReadCombatantName(byte slot, uint drawnCombatant, out byte visible)
+    {
+        visible = 0;
         uint address = BattleCombatants + (uint)slot * 0xd0;
         // The target list uses the model descriptor's first section for its name.
-        // Confirm the popup's model still owns the slot before resolving any name.
+        // Recheck both pointers and visibility before accepting a name.
         if (drawnCombatant == 0 || !memory.Dword(address, out uint current) || current != drawnCombatant ||
             !memory.Dword(drawnCombatant, out uint label) || label == 0 ||
             !windows.TryReadLabel(label, out string name, characterToken: true) || !name.Any(char.IsLetter) ||
             !memory.Dword(drawnCombatant, out uint liveLabel) || liveLabel != label ||
             !memory.Dword(address, out current) || current != drawnCombatant ||
-            !memory.Byte(BattleSelectableCombatants, out byte visible) || (visible & (1 << slot)) == 0)
-            return $"Target {target}";
-
-        int nonParty = visible & 0xf8;
-        return (nonParty & (nonParty - 1)) == 0 ? name : $"{name}, target {target}";
+            !memory.Byte(BattleSelectableCombatants, out visible) || (visible & (1 << slot)) == 0)
+            return null;
+        return name;
     }
 
     private string ReadSelectedUltimeciaBodyName(int slot, byte selectable, bool bothTargetsListed)

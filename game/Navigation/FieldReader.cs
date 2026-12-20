@@ -65,6 +65,10 @@ internal sealed class FieldSnapshot
     internal bool BellInReach;
     internal bool GalleryClockVisible;
     internal int ChicobosInView;
+    internal FieldPoint? Machine;
+    internal bool MachineJump;
+    internal int BridgeImpact;
+    internal bool ScriptedJump;
 
     // A walkable doorway can be just behind the camera at either end of
     // a crossing. Still require local range, height and traversability.
@@ -250,6 +254,39 @@ internal sealed partial class FieldReader
             memory.Word(CurrentField, out current) && current >= 74 && current != 75;
     }
 
+    // On the mountainside FFVIII locks movement and pans to the jump.
+    // Observe only the shown model. Do not expose navigation or input here.
+    internal bool TryReadScriptedJump(ushort field, out FieldSnapshot frame)
+    {
+        frame = null;
+        if (field is not (308 or 322) || LoadedStory() != 125 ||
+            !memory.Byte(UserControlOff, out byte locked) || locked != 1 ||
+            !memory.Word(PlayerIndex, out ushort player) ||
+            !memory.Byte(ActorCount, out byte count) || player >= count || count > 64 ||
+            !memory.Dword(ActorArray, out uint address) ||
+            !memory.Read(address, actors, count * ActorSize) ||
+            !memory.Byte(FieldDirection, out byte yaw) ||
+            !FieldCamera.TryRead(memory, camera, out FieldCamera view, out _)) return false;
+        for (int i = 0; i < count; i++)
+        {
+            int offset = i * ActorSize;
+            if (!DolletChase.MachineActor(field, Short(actors, offset + 0x218), Word(actors, offset + 0x178)) ||
+                !ModelShown(offset)) continue;
+            FieldPoint point = ActorPosition(offset);
+            if (!view.Contains(point) || !TryLoadedZone(out ushort current) || current != field ||
+                !memory.Dword(ActorArray, out uint live) || live != address || LoadedStory() != 125) return false;
+            frame = new FieldSnapshot
+            {
+                Id = field, StoryProgress = 125, Camera = view, ScriptedJump = true,
+                Machine = point, MachineJump = actors[offset + 0x23c] == 2,
+                Player = new MeshLocation(ActorPosition(player * ActorSize), 0),
+                FieldYaw = unchecked((byte)(yaw + actors[player * ActorSize + ActorDirectionOffset]))
+            };
+            return true;
+        }
+        return false;
+    }
+
     internal int LoadedStory() => memory.Word(StoryProgress, out ushort stage) ? stage : -1;
 
     internal bool IsStreetPause() =>
@@ -295,6 +332,34 @@ internal sealed partial class FieldReader
         foreach (FieldTarget actor in targets)
             if (actor.Id >= 100 && actor.Id < 100 + count)
                 actor.Script = Word(actors, (actor.Id - 100) * ActorSize + 0x178);
+        FieldPoint? machine = null;
+        bool machineJump = false;
+        int impact = 0;
+        if (DolletChase.Active(field, stage))
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int offset = i * ActorSize;
+                if (i == playerIndex || !DolletChase.MachineActor(field, Short(actors, offset + 0x218),
+                    Word(actors, offset + 0x178))) continue;
+                // The robot has a talk radius, but cannot be interviewed.
+                // Keep its collision obstacle and suppress the generic Person cue.
+                targets.RemoveAll(t => t.Id == 100 + i);
+                var position = ActorPosition(offset);
+                if (!ModelShown(offset)) break;
+                bool jumping = actors[offset + 0x23c] == 2;
+                if (view.Contains(position))
+                {
+                    machine = position;
+                    machineJump = jumping;
+                }
+                // The bridge plays a panned impact at the end of each JUMP3.
+                // The deck can scroll out of shot before the effect plays.
+                if (field == 321 && !jumping && Math.Abs(position.Z - 18) < 1)
+                    impact = Math.Abs(position.X - 3836) <= 2 ? 1 : Math.Abs(position.X + 3598) <= 2 ? -1 : 0;
+                break;
+            }
+        }
         AddMarkers(field, locks, reachable, targets);
         if (memory.Byte(MapJumpOff, out byte stopped) && stopped == 0)
             AddExits(field, count, player, locks, reachable, obstacles, targets, stage);
@@ -333,6 +398,9 @@ internal sealed partial class FieldReader
             Targets = targets,
             BellInReach = bellInReach,
             GalleryClockVisible = field == GalleryBalcony && GalleryClockInView(view),
+            Machine = machine,
+            MachineJump = machineJump,
+            BridgeImpact = impact,
             ChicobosInView = chicobosInView
         };
         return true;
@@ -2969,7 +3037,7 @@ internal sealed partial class FieldReader
         (326, 327) => "Mountain path",
         (327, 323 or 324) => "Cliff path",
         (328, 322) => "Downhill path",
-        (321, 330 or 331) => "Town square",
+        (321, 330 or 331 or 333) => "Town square",
         (316, 334) or (317, 334) => "Harbour",
         (316, 338) => "Beach",
         (317, 331) => "Town square",

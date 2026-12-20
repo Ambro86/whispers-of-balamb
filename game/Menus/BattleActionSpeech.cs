@@ -20,9 +20,9 @@ internal sealed class BattleActionSpeech
     private const uint BoostState = 0x0209cef0;
     private const uint ActionState = 0x01d76750;
     private const uint ShotAmmo = 0x01d2a220;
-    private const uint DuelMoves = 0x01cf8700;
-    private const uint DuelNames = 0x01cf3f18;
-    private const uint KernelNames = 0x01cf3e48;
+    internal const uint DuelMoves = 0x01cf8700;
+    internal const uint DuelNames = 0x01cf3f18;
+    internal const uint KernelNames = 0x01cf3e48;
 
     private readonly GuestMemory memory;
     private readonly LauncherSpeech speech;

@@ -5,12 +5,14 @@ using NAudio.Wave;
 
 namespace Ff8.Accessibility.Navigation;
 
-internal enum CueKind { Beacon, Exit, Person, Object, Trigger }
+internal enum CueKind { Beacon, Exit, Person, Object, Trigger, Machine }
 
 internal sealed class FieldCueAudio : IWaveProvider, IDisposable
 {
     private const int SampleRate = 48000;
     private const int TriggerVoice = int.MinValue;
+    internal const int MachineVoice = -3;
+    private static readonly short[][] MachineSounds = BuildMachineSounds();
     private static readonly short[] TriggerApproaching = TriggerTone(540);
     private static readonly short[] TriggerReady = TriggerTone(1080);
     private readonly object sync = new();
@@ -80,6 +82,56 @@ internal sealed class FieldCueAudio : IWaveProvider, IDisposable
                 voices.RemoveAt(quietest);
             }
             voices.Add(voice);
+        }
+    }
+
+    // Short, panned double knocks, separate from the navigation beacon.
+    // The back half uses a lower register. Build once, outside the audio callback.
+    private static short[][] BuildMachineSounds()
+    {
+        var sounds = new short[3 * 16][];
+        for (int kind = 0; kind < 3; kind++)
+        for (int angle = 0; angle < 16; angle++)
+        {
+            const int length = SampleRate * 60 / 1000;
+            const int gap = SampleRate * 79 / 1000;
+            var pcm = new short[(gap + length) * 2];
+            double pan = Math.Sin(angle * Math.PI / 8);
+            double register = angle is > 4 and < 12 ? 300 : 455;
+            for (int note = 0; note < 2; note++)
+            {
+                double hz = kind switch
+                {
+                    1 => register * (note == 0 ? 1.4 : 2.2),
+                    2 => register * (note == 0 ? 1.2 : 0.65),
+                    _ => register
+                };
+                for (int i = 0; i < length; i++)
+                {
+                    double phase = i * 2 * Math.PI * hz / SampleRate;
+                    double envelope = Math.Min(1, i / 100.0) * (1 - i / (double)length);
+                    double sample = envelope * (12500 * Math.Sin(phase) + 3300 * Math.Sin(phase * 2.4));
+                    int offset = 2 * (i + note * gap);
+                    pcm[offset] = (short)(sample * Math.Sqrt((1 - pan * .94) / 2));
+                    pcm[offset + 1] = (short)(sample * Math.Sqrt((1 + pan * .94) / 2));
+                }
+            }
+            sounds[kind * 16 + angle] = pcm;
+        }
+        return sounds;
+    }
+
+    internal static short[] MachineTone(int direction, ChaseBeat beat) =>
+        MachineSounds[(int)beat * 16 + (direction & 15)];
+
+    internal void PlayMachine(int direction, ChaseBeat beat)
+    {
+        var pcm = MachineTone(direction, beat);
+        lock (sync)
+        {
+            voices.RemoveAll(voice => voice.Id == MachineVoice);
+            if (audio.Values.Notifications > 0)
+                voices.Add(new Voice(MachineVoice, pcm, 0, pcm.Length / 2, 1) { Kind = CueKind.Machine });
         }
     }
 

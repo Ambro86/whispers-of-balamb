@@ -20,6 +20,7 @@ internal sealed class GameNavigation
     private const int EntranceVoice = -2;
     private readonly ZoneCues zones = new();
     private readonly ZoneAnnouncements announcements = new();
+    private readonly DolletChase chase = new();
     private readonly NavigationKeys keyboard = new(KeyIsDown);
     private readonly HashSet<NavigationAction> loggedKeys = new();
     private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story" };
@@ -151,6 +152,9 @@ internal sealed class GameNavigation
                             if (id != run.field) run.EnterZone(id, now);
                             loaded = id;
                             stage = reader.LoadedStory();
+                            if (stage == 125 && !menu && menus.CanDescribeRoom && descriptions?.InMovie != true &&
+                                reader.TryReadScriptedJump(id, out FieldSnapshot jump) && HasFocus())
+                                run.ReportChase(jump, now);
                         }
                         if (!focused) menus?.Clear();
                     }
@@ -268,10 +272,33 @@ internal sealed class GameNavigation
             announcedGalleryClock = Speak(FieldReader.GalleryClockDescription, interrupt: false);
             galleryClockRetry = now + 1000;
         }
+        if (menus?.CanBrowseNavigation == true)
+        {
+            ReportChase(frame, now);
+        }
+        else
+        {
+            chase.Reset();
+            audio.Stop(FieldCueAudio.MachineVoice);
+        }
         UpdateChicoboCount(frame.ChicobosInView, now);
         zones.SetLanding(frame.Player.Position);
         UpdateProximity(frame, now);
         if (guiding) UpdateBeacon(frame, now);
+    }
+
+    private void ReportChase(FieldSnapshot frame, long now)
+    {
+        var cue = chase.Update(frame, now);
+        if (cue.Beat is ChaseBeat beat)
+        {
+            audio.PlayMachine(cue.Pan, beat);
+            if (beat != ChaseBeat.Approach || logged.Add(CueKind.Machine))
+                log("Dollet cue " + beat + " in " + frame.Id + ", direction " + cue.Pan + ".");
+        }
+        // A knock is a one-shot. Let both notes finish when the camera
+        // scrolls past an impact. Suspend and zone changes still clear audio.
+        if (cue.Speech != null) Speak(cue.Speech, cue.Urgent);
     }
 
     private void UpdateChicoboCount(int visible, long now)
@@ -317,6 +344,7 @@ internal sealed class GameNavigation
         keyboard.Reset();
         EndWalk();
         if (!hasControl) return;
+        chase.Reset();
         // Retain a selection during temporary interruptions on the same field,
         // but stop immediately and require a fresh snapshot before resuming.
         audio.Clear();
