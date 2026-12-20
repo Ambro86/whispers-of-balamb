@@ -38,8 +38,9 @@ internal static class NavigationSpeech
     internal static string Arrival(FieldSnapshot frame, FieldTarget target)
     {
         string text = "Reached " + frame.SpokenLabel(target) + ".";
-        if (frame.Id == 330 && target.Script == 48) return text;
-        // The game supplies its own tutorial at the first save point.
-        return target.Kind == CueKind.Person ? text + " Press Confirm to talk." : text;
+        if (!target.CanConfirm || target.Kind == CueKind.Exit || target.Label == "Save point" ||
+            (frame.Id == 330 && target.Script == 48) ||
+            target.Label.Contains("Confirm", System.StringComparison.OrdinalIgnoreCase)) return text;
+        return text + (target.Kind == CueKind.Person ? " Press Confirm to talk." : " Press Confirm.");
     }
 }

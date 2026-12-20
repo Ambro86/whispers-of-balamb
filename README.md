@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.227 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.228 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.227/WhispersOfBalamb-v0.1.227-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.227) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.228/WhispersOfBalamb-v0.1.228-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.228) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -68,7 +68,8 @@ In Dollet, choose **Save point** in **Objects** to walk up the stairs to it. For
 - **Delete** toggles a directional beacon. With the beacon alone you control movement.
 - **Shift + Delete** starts or stops auto-walk to a selection on foot. Move manually at any time to take over.
 - On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
-- Auto-walk stops after crossing a selected automatic exit. Confirm interactions yourself. It follows turns and stairs, tries to pass people and can wait up to three seconds for the route to clear. If it stops, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
+- When the selected person or object is ready for Confirm, guidance stops and Prism says “Press Confirm to talk” or “Press Confirm.” Press the game's usual Confirm button yourself. If a person has moved away, start guidance again.
+- Auto-walk stops after crossing a selected automatic exit. It follows turns and stairs, tries to pass people and can wait up to three seconds for the route to clear. If it stops, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
 
 In **Dollet’s Central Square**, select **Scout behind the cars** in Story. Walk into the upper right of the square to start the fight. After Squall gives the all-clear, select Seifer, talk to him and wait in the square. When the view changes, approach Seifer again and follow his orders. Select **Bridge** once the squad moves out.
 

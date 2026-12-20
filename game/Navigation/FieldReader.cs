@@ -17,6 +17,8 @@ internal sealed class FieldTarget
     internal readonly bool StopAtInteractionRange;
     internal readonly double ProximityRadius;
     internal readonly FieldPoint? GateA, GateB;
+    internal int InteractionActor = -1;
+    internal bool CanConfirm;
     internal int Script = -1;
     internal int Destination = -1;
     internal bool StoryOnly;
@@ -28,6 +30,7 @@ internal sealed class FieldTarget
         double proximityRadius = 0, FieldPoint? gateA = null, FieldPoint? gateB = null)
     {
         Id = id;
+        if (id is >= 100 and < 164) InteractionActor = id - 100;
         Label = label;
         Kind = kind;
         Location = location;
@@ -104,7 +107,7 @@ internal sealed class FieldSnapshot
     }
 }
 
-internal sealed class FieldReader
+internal sealed partial class FieldReader
 {
     // Guest offsets from the translated field director, UCON/UCOFF, model
     // renderer, gateway collision routine and walkmesh movement resolver.
@@ -297,6 +300,7 @@ internal sealed class FieldReader
             AddExits(field, count, player, locks, reachable, obstacles, targets, stage);
         AddScriptedTargets(field, count, player.Position, view, locks, reachable, targets);
         AddScriptedLines(field, count, player, locks, reachable, obstacles, targets, stage);
+        ReadInteraction(playerIndex, count, actorAddress, targets);
         bool bellInReach = field == BellTower && ReadBellInReach(actorAddress, count, player.Position, view, targets);
         int chicobosInView = CountVisibleChicobos(field, count, view);
 
@@ -1420,8 +1424,8 @@ internal sealed class FieldReader
 
         if (field == 154 && actorCount > 4)
         {
-            AddCounter(401, "Left cafeteria lady", 4, 3, new FieldPoint(251, -1067, 0));
-            AddCounter(402, "Right cafeteria lady", 1, 2, new FieldPoint(681, -847, 0));
+            AddCounter(401, "Left cafeteria lady", true, new FieldPoint(251, -1067, 0));
+            AddCounter(402, "Right cafeteria lady", false, new FieldPoint(681, -847, 0));
         }
 
         if (field == 156)
@@ -1664,14 +1668,12 @@ internal sealed class FieldReader
                 AddReachable(405, "Van", CueKind.Object, new FieldPoint(2, -337, -32), 42, ActorPosition(van));
         }
 
-        void AddCounter(int id, string name, int worker, int interaction, FieldPoint approach)
+        void AddCounter(int id, string name, bool left, FieldPoint approach)
         {
-            int offset = worker * ActorSize;
-            int trigger = interaction * ActorSize;
-            if (ModelShown(offset) && Short(actors, offset + 0x218) == 12 &&
-                Short(actors, trigger + 0x218) == 13 && (actors[trigger + 0x160] & 8) != 0 &&
-                actors[trigger + 0x24B] == 0 && ActorPosition(trigger).Distance(approach) < 120)
-                AddReachable(id, name, CueKind.Person, approach, 25, ActorPosition(offset));
+            var (worker, interaction) = CounterActors(actors, actorCount, left);
+            if (worker < 0 || interaction < 0 || ActorPosition(interaction * ActorSize).Distance(approach) >= 120)
+                return;
+            AddReachable(id, name, CueKind.Person, approach, 25, ActorPosition(worker * ActorSize), interaction);
         }
 
         void AddActorApproach(int index, short model, string name, FieldPoint expected, FieldPoint approach,
@@ -1717,10 +1719,13 @@ internal sealed class FieldReader
             AddReachable(471, "Overlapping shadows beside the stairs", CueKind.Object, shadows, 18, shadows);
         }
 
-        void AddReachable(int id, string name, CueKind targetKind, FieldPoint location, double distance, FieldPoint visible)
+        void AddReachable(int id, string name, CueKind targetKind, FieldPoint location, double distance,
+            FieldPoint visible, int interaction = -1)
         {
-            if (currentMesh.TryLocate(location, locks, reachable, out MeshLocation onMesh))
-                targets.Add(new FieldTarget(id, name, targetKind, onMesh, distance) { CuePoint = visible });
+            if (!currentMesh.TryLocate(location, locks, reachable, out MeshLocation onMesh)) return;
+            var target = new FieldTarget(id, name, targetKind, onMesh, distance) { CuePoint = visible };
+            if (interaction >= 0) target.InteractionActor = interaction;
+            targets.Add(target);
         }
     }
 

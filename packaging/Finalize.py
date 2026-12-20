@@ -15,7 +15,7 @@ id_ = 'final-fantasy-viii-remastered'
 profile = 'Reloaded-II/Apps/ffviii.exe/AppConfig.json'
 launcher = 'FFVIII_LAUNCHER.exe'
 patched = 'a72bd44ea198dfe45460dbd3d58298cc2d874a7950e34e0b01211b7976613051'
-prefix = 'WhispersOfBalamb-v0.1.227-beta-'
+prefix = 'WhispersOfBalamb-v0.1.228-beta-'
 items = {p.relative_to(files).as_posix():p for p in files.rglob('*') if p.is_file()}
 for k, v in inventory.items():
     assert hashlib.sha256(items[k.replace('\\','/')].read_bytes()).hexdigest()==v.lower(), k
@@ -28,7 +28,7 @@ for stub in ['Launcher.local','Profile.local']:
 if sys.argv[2] == 'amm':
     with ZipFile(base/'author.zip') as orig:
         spec=json.loads(orig.read('manifest.json').decode('utf-8-sig'))
-        assert spec['gameId']==id_ and spec['modVersion']=='0.1.227' and spec['pluginId']=='buu420'
+        assert spec['gameId']==id_ and spec['modVersion']=='0.1.228' and spec['pluginId']=='buu420'
         assert spec['preInstall']['failureFatal'] and spec['preInstall']['runOnUpdate']
         assert spec['preInstall']['executable']=='files/Prepare.ps1'
         assert set(orig.namelist())=={'manifest.json'}|{'files/'+x for x in items}

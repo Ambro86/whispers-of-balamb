@@ -432,6 +432,11 @@ internal sealed class GameNavigation
                 return;
             }
             pad.Halt(controller && pad.DirectSony);
+            if (target.CanConfirm)
+            {
+                Arrive(frame, target);
+                return;
+            }
             walking = new AutoWalk();
             guiding = true;
             routeBlocked = false;
@@ -493,6 +498,11 @@ internal sealed class GameNavigation
         {
             FieldTarget target = visible[Math.Max(0, current)];
             Select(frame, target);
+            if (target.CanConfirm)
+            {
+                Arrive(frame, target);
+                return;
+            }
             guiding = true;
             routeBlocked = false;
             beaconDue = 0;
@@ -562,6 +572,14 @@ internal sealed class GameNavigation
         }
     }
 
+    private void Arrive(FieldSnapshot frame, FieldTarget target)
+    {
+        EndWalk();
+        guiding = routeBlocked = false;
+        audio.Stop(BeaconVoice);
+        Speak(NavigationSpeech.Arrival(frame, target));
+    }
+
     private void UpdateBeacon(FieldSnapshot frame, long now)
     {
         FieldTarget target = SelectedTarget(frame);
@@ -575,6 +593,13 @@ internal sealed class GameNavigation
             return;
         }
 
+        // Native interaction can succeed before the last waypoint, including
+        // across counters or while collision keeps us outside the marker.
+        if (target.CanConfirm)
+        {
+            Arrive(frame, target);
+            return;
+        }
         if (now < (walking == null ? beaconDue : steerDue)) return;
         var route = frame.Terrain == null
             ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
@@ -625,10 +650,7 @@ internal sealed class GameNavigation
         double remaining = Math.Max(0, distance - (target.StopAtInteractionRange ? 0 : target.InteractionDistance));
         if (remaining <= (walking != null && target.InteractionDistance < 24 ? 14 : 3) && target.Kind != CueKind.Exit)
         {
-            EndWalk();
-            guiding = false;
-            audio.Stop(BeaconVoice);
-            Speak(NavigationSpeech.Arrival(frame, target));
+            Arrive(frame, target);
             return;
         }
 

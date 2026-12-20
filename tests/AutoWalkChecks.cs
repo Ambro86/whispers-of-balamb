@@ -92,8 +92,92 @@ internal static class AutoWalkChecks
         check(!NavigationSpeech.ReadyToDrive(false,zero,zero) && NavigationSpeech.ReadyToDrive(true,zero,zero) &&
             NavigationSpeech.ReadyToDrive(false,zero,corner),
             "Wait for the driving tutorial to close or for actual travel before announcing Balamb");
+        var people = new byte[3 * 612];
+        var angles = new byte[258];
+        for (int i = 0; i <= 128; i++)
+            angles[i * 2] = (byte)Math.Round(Math.Asin(i / 128.0) * 128 / Math.PI);
+        int Owner() => FieldReader.ConfirmOwner(people, 3, 0, angles);
+        void SetActor(int slot, int x, int y, int z = 0, int radius = 128)
+        {
+            int o = slot * 612;
+            BitConverter.GetBytes(x * 4096).CopyTo(people, o + 0x190);
+            BitConverter.GetBytes(y * 4096).CopyTo(people, o + 0x194);
+            BitConverter.GetBytes(z * 4096).CopyTo(people, o + 0x198);
+            BitConverter.GetBytes((ushort)radius).CopyTo(people, o + 0x1F8);
+        }
+
+        people[0x1F6] = 48;
+        SetActor(0, -1648, -3847, 481);
+        SetActor(1, -1695, -3948, 481);
+        people[0x241] = 224;
+        check(Owner() == 1, "Garden draw point accepts Confirm well outside the sparkle stopping distance");
+        people[0x241] = 96;
+        check(Owner() == -1, "Do not announce an interaction behind Squall");
+        SetActor(0, 0, 0);
+        SetActor(1, 0, -176);
+        people[0x241] = 0;
+        check(Owner() == -1, "Talk distance is exclusive at the native boundary");
+        SetActor(1, 0, -175, 256);
+        check(Owner() == -1, "Interactions on another floor are excluded");
+        SetActor(1, 0, -175, 255);
+        people[0x241] = 255;
+        check(Owner() == 1, "One step inside range, including angle wrap");
+        people[0x241] = 64;
+        check(Owner() == -1, "An actor exactly to the side cannot receive Confirm");
+        people[0x241] = 0;
+        SetActor(1, 10, -65);
+        SetActor(2, 0, -127, radius: 80);
+        people[2 * 612 + 0x160] = 10;
+        check(Owner() == 2, "An active counter trigger wins over a closer off-axis actor");
+        people[2 * 612 + 0x24B] = 1;
+        check(Owner() == 1, "Talk-disabled triggers cannot own Confirm");
+        people[2 * 612 + 0x24B] = 0;
+        SetActor(1, 0, -160);
+        check(Owner() == 1, "The first actor wins a facing tie");
+        people[612 + 0x218] = people[612 + 0x219] = 255;
+        check(Owner() == 2, "Actors without a model are ignored");
+        SetActor(2, 0, 0);
+        check(Owner() == -1 && FieldReader.ConfirmOwner(people, 4, 0, angles) == -1 &&
+            FieldReader.ConfirmOwner(people, 3, 4, angles) == -1,
+            "A coincident actor or missing actor data cannot trigger a prompt");
+        var counter = new byte[12 * 612];
+        void Counter(int i, byte script, bool trigger)
+        {
+            counter[i * 612 + 0x178] = script;
+            counter[i * 612 + 0x218] = (byte)(trigger ? 13 : 12);
+            counter[i * 612 + 0x160] = (byte)(trigger ? 10 : 2);
+        }
+        Counter(5, 123, false);
+        Counter(6, 129, true);
+        Counter(7, 133, true);
+        Counter(8, 139, false);
+        counter[7 * 612 + 0x24B] = 1;
+        check(FieldReader.CounterActors(counter, 12, false) == (5, 6) &&
+            FieldReader.CounterActors(counter, 12, true).Trigger == -1,
+            "Early cafeteria finds the right counter and respects the closed left counter");
+        Array.Clear(counter);
+        Counter(1, 123, false);
+        Counter(2, 129, true);
+        Counter(3, 133, true);
+        Counter(4, 139, false);
+        check(FieldReader.CounterActors(counter, 5, false) == (1, 2) &&
+            FieldReader.CounterActors(counter, 5, true) == (4, 3),
+            "The smaller cafeteria cast retains both pairs");
+        counter[4 * 612 + 0x160] = 8;
+        check(FieldReader.CounterActors(counter, 5, true).Worker == -1,
+            "A hidden worker cannot generate a new counter target");
+        var draw = new FieldTarget(200, "Draw point", CueKind.Object, to, 48);
+        var student = new FieldTarget(105, "Student", CueKind.Person, to, 144);
+        check(!NavigationSpeech.Arrival(scene, draw).Contains("Confirm") &&
+            !NavigationSpeech.Arrival(scene, student).Contains("Confirm"),
+            "A short route alone cannot assert an interaction");
+        draw.CanConfirm = student.CanConfirm = true;
+        check(NavigationSpeech.Arrival(scene, draw) == "Reached Draw point. Press Confirm." &&
+            !NavigationSpeech.Arrival(scene, exit).Contains("Confirm") &&
+            !NavigationSpeech.Arrival(scene, new FieldTarget(109, "Save point", CueKind.Object, to, 72)).Contains("Confirm"),
+            "Prompt on a usable draw point and preserve automatic exits and save points");
         check(NavigationSpeech.Start(scene,exit).Contains("after the crossing") &&
-            NavigationSpeech.Arrival(scene,new FieldTarget(105,"Student",CueKind.Person,to,144)).Contains("Confirm to talk"),
+            NavigationSpeech.Arrival(scene,student).Contains("Confirm to talk"),
             "Auto-walk explains crossings and manual conversation");
     }
 }
