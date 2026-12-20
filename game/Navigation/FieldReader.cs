@@ -2282,7 +2282,15 @@ internal sealed partial class FieldReader
                 _ => null
             };
             int nextField = -1;
-            if (label == null)
+            // domt1_1 disables ordinary map jumps. Its active ljl line
+            // branches to several versions of town in script 93. During
+            // the evacuation the far end of the deck leads to Central Square.
+            if (DolletChase.BridgeDestination(field, entity, stage) is int square)
+            {
+                nextField = square;
+                (label, kind) = ("Central Square", CueKind.Exit);
+            }
+            else if (label == null)
             {
                 if (!TryReadScriptedExit(field, entries, code, entity, out ushort destination)) continue;
                 nextField = destination;

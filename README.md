@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.229 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.230 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.229/WhispersOfBalamb-v0.1.229-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.229) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.230/WhispersOfBalamb-v0.1.230-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.230) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -77,9 +77,11 @@ In **GF > Learn**, Prism says “Selected” for the ability currently earning A
 
 ### Dollet evacuation
 
-During the escape, Prism gives the forward direction and your position on the screen. Story includes the mountain path beyond the tower. On the steep path, hold Cancel to walk downhill. The machine has a directional double knock that speeds up as it approaches. A lower sound means it is behind you. Adjust Notifications to change its volume.
+During the escape, Prism gives the forward direction and your position on the screen. Story includes the mountain path beyond the tower. If you’re moving manually on the steep path, hold Cancel to walk downhill. The machine has a directional double knock that speeds up as it approaches. A lower sound means it is behind you. Adjust Notifications to change its volume.
 
-On the bridge, run right through the first jump. Turn left at the first landing, then turn right when the machine jumps back. Rising notes signal a jump and falling notes signal a landing. The cues leave the controls and countdown unchanged.
+On the bridge, run right through the first jump. Turn left at the first landing, then turn right when the machine jumps back. Rising notes signal a jump and falling notes signal a landing. The countdown keeps running.
+
+To use **auto-walk**, choose the forward exit in **Story** on each screen and press **Shift + Delete** or **LT + X** (**L2 + Square**). On the steep path, Squall walks downhill automatically. On the bridge, select **Central Square**. Auto-walk turns left at the first landing and heads right when the machine jumps back. Start before the first jump. You can move manually to take over at any time. Auto-walk stops after each crossing and when battle starts. You handle the fight and the escape command.
 
 ## Battle
 

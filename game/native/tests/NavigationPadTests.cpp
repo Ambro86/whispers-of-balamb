@@ -407,6 +407,40 @@ int main() {
         w.apply(keys,340,140,true);
         CHECK(!w.active() && keys[0xcb]==0x80 && !keys[0xc8]);
     }
+    {
+        using ff8nav::downhillControl;
+        CHECK(downhillControl(328,125,0,0));
+        CHECK(downhillControl(328,125,0x20,5));
+        CHECK(!downhillControl(328,125,0x20,7));
+        CHECK(!downhillControl(328,92,0,5));
+        CHECK(!downhillControl(321,125,0,5));
+        constexpr int slow=ff8nav::slowStep;
+        for(int mask=0; mask<16; ++mask) {
+            ff8nav::WalkInput w;
+            bool valid=mask && (mask&3)!=3 && (mask&12)!=12;
+            CHECK((w.drive(328,slow|mask,0)==1)==valid);
+            std::uint8_t keys[256]={};
+            w.apply(keys,328,45);
+            for(int i=0;i<256;++i) {
+                int bit=i==0x11?slow:i==0xc8?1:i==0xd0?2:i==0xcb?4:i==0xcd?8:0;
+                CHECK(keys[i]==(valid && (bit&(slow|mask))?0x80:0));
+            }
+        }
+        for(int fieldId : {321,322,-2}) {
+            ff8nav::WalkInput w;
+            CHECK(w.drive(fieldId,slow|down,0)==-2);
+        }
+        for(int stop=0;stop<5;++stop) {
+            ff8nav::WalkInput w;
+            CHECK(w.drive(328,slow|down,0)==1);
+            std::uint8_t keys[256]={};
+            if(stop==0) keys[0xcb]=0x80;
+            if(stop==1) CHECK(w.drive(328,0,10)==1);
+            w.apply(keys,stop==2?322:328,stop==3?180:20,stop==4);
+            CHECK(!keys[0x11] && !keys[0xd0] && !w.walkingSlowly());
+            if(stop==0) CHECK(keys[0xcb]==0x80 && w.drive(328,down,25)==0);
+        }
+    }
     for (int mask=1;mask<16;++mask) {
         ff8nav::WalkInput w;
         bool valid=(mask&3)!=3 && (mask&12)!=12;

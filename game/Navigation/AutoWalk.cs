@@ -4,10 +4,12 @@ using System.Collections.Generic;
 namespace Ff8.Accessibility.Navigation;
 
 // One selection in one controllable scene. This follows the same currently
-// walkable route as the beacon. Only direction bits can leave this class.
+// walkable route as the beacon, with a walk modifier for the Dollet slope.
 internal sealed class AutoWalk
 {
     private static readonly int[] Compass = { 1, 9, 8, 10, 2, 6, 4, 5 };
+    private const int SlowStep = 16;
+    private bool reversing;
     private int crossingDirection, lastDirection;
     private long crossingUntil, progressAt;
     private double bestDistance = double.PositiveInfinity;
@@ -66,7 +68,41 @@ internal sealed class AutoWalk
         }
     }
 
+    // The machine now blocks the way to town. Retreat along the straight
+    // deck until the jump back, even when a route to the far exit is blocked.
+    // A missing jump must never lead us all the way back to the mountain.
+    internal int? BridgeRetreat(FieldSnapshot frame, FieldTarget target, BridgeTurn turn, long now)
+    {
+        bool reverse = frame.Id == 321 && frame.StoryProgress == 125 && !frame.ScriptedJump &&
+            target.Kind == CueKind.Exit && DolletChase.TownExit(target.Destination) && turn == BridgeTurn.Left;
+        if (reversing != reverse)
+        {
+            reversing = reverse;
+            bestDistance = double.PositiveInfinity;
+            crossingDirection = lastDirection = 0;
+            obstruction = null;
+        }
+        if (!reverse) return null;
+        double x = frame.Player.Position.X;
+        if (x + 20 < bestDistance)
+        {
+            bestDistance = x;
+            progressAt = now;
+        }
+        return x <= -1500 || now - progressAt >= 2000 ? 0 : 4;
+    }
+
     internal int Step(FieldSnapshot frame, FieldTarget target, IReadOnlyList<FieldPoint> route,
+        double distance, long now)
+    {
+        int direction = RouteStep(frame, target, route, distance, now);
+        if (direction != 0 && frame.Id == 328 && frame.StoryProgress == 125 &&
+            target.Kind == CueKind.Exit && target.Destination == 322)
+            direction |= SlowStep;
+        return direction;
+    }
+
+    private int RouteStep(FieldSnapshot frame, FieldTarget target, IReadOnlyList<FieldPoint> route,
         double distance, long now)
     {
         var player = frame.Player.Position;

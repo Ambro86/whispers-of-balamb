@@ -3,6 +3,7 @@ using System;
 namespace Ff8.Accessibility.Navigation;
 
 internal enum ChaseBeat { Approach, Jump, Land }
+internal enum BridgeTurn { None, Left, Right }
 
 internal readonly record struct ChaseCue(string Speech, bool Urgent, ChaseBeat? Beat, int Pan);
 
@@ -16,6 +17,13 @@ internal sealed class DolletChase
     private double? previousX;
     private int jumpDirection;
     private bool scripted;
+
+    // Retain the most recent observed turn across camera pans. Movement
+    // consumes the same landing and takeoff events as the spoken warnings.
+    internal BridgeTurn Turn { get; private set; }
+    internal static int? BridgeDestination(int field, int script, int story) =>
+        (field, script, story) == (321, 86, 125) ? 333 : null;
+    internal static bool TownExit(int destination) => destination is 330 or 331 or 333;
 
     internal static bool Active(int field, int story) => story == 125 && field is
         310 or 308 or 326 or 327 or 324 or 328 or 322 or 321 or 333 or 344 or 342 or 340 or 315;
@@ -67,6 +75,7 @@ internal sealed class DolletChase
         previousX = null;
         jumpDirection = 0;
         scripted = false;
+        Turn = BridgeTurn.None;
     }
 
     internal ChaseCue Update(FieldSnapshot frame, long now)
@@ -93,6 +102,7 @@ internal sealed class DolletChase
             nextBeat = now + 350;
             nextReport = now + 1700;
             bool right = frame.BridgeImpact > 0;
+            Turn = right ? BridgeTurn.Left : BridgeTurn.Right;
             return new ChaseCue(right ? "Run left. Landed right." : "Landed left. Keep right.",
                 right, ChaseBeat.Land, right ? 4 : 12);
         }
@@ -119,12 +129,14 @@ internal sealed class DolletChase
                 jumpDirection = previousX.HasValue ? Math.Sign(machine.X - previousX.Value) : 0;
                 if (field == 321 && jumpDirection == 0)
                     jumpDirection = machine.X < 0 ? 1 : -1;
+                if (field == 321 && jumpDirection < 0) Turn = BridgeTurn.Right;
                 warning = field != 321 ? "X-ATM092. Jump." : jumpDirection > 0 ?
                     "Jumping right." : "Run right. Jumping left.";
                 urgent = !scripted;
             }
             else if (landed)
             {
+                if (field == 321 && jumpDirection > 0) Turn = BridgeTurn.Left;
                 warning = field == 321 && jumpDirection > 0 ? "Run left. Landed right." :
                     "Landed. " + Directions[side] + ".";
                 urgent = !scripted;

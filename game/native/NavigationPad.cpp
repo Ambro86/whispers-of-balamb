@@ -86,6 +86,8 @@ bool canWalk(int scene,bool& waiting) {
     HWND window=GetForegroundWindow();
     if (window && (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId())) return false;
     __try {
+        if (walk.walkingSlowly())
+            return downhillControl(scene,guest<WORD>(0x1cfeab8),guest<BYTE>(0x1cfe73c),guest<BYTE>(0x1cfe744));
         if (scene!=-2) return true;
         DWORD vehicle=guest<DWORD>(0x020409e0);
         return vehicle<10 || vehicle==128;

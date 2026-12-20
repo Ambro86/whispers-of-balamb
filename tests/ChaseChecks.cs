@@ -36,6 +36,18 @@ internal static class ChaseChecks
         var chase = new DolletChase();
         check(DolletChase.MachineActor(321,12,54) && !DolletChase.MachineActor(321,12,61)
             && !DolletChase.MachineActor(342,12,54), "Chase actor identity requires field, model and script");
+        var walk = new AutoWalk();
+        var end = new FieldPoint(4252,-453,18);
+        var town = new FieldTarget(400,"Central Square",CueKind.Exit,new MeshLocation(end,0),6){Destination=333};
+        var back = new FieldTarget(401,"Mountain path",CueKind.Exit,frame.Player,6){Destination=322};
+        check(DolletChase.BridgeDestination(321,86,125)==333 &&
+            DolletChase.BridgeDestination(321,78,125)==null &&
+            DolletChase.BridgeDestination(321,86,92)==null &&
+            DolletChase.BridgeDestination(322,86,125)==null, "Only the active town line during evacuation");
+        town.Script=86;
+        frame.Targets.Add(town);
+        check(StoryNavigation.Targets(frame).Single()==town, "Story can select the bridge crossing beyond the camera");
+        frame.Targets.Clear();
         var first = chase.Update(frame,0);
         check(first.Speech.Contains("Run right") && first.Speech.Contains("You. center") && first.Beat == null,
             "Bridge position and route without announcing a hidden robot");
@@ -51,29 +63,59 @@ internal static class ChaseChecks
         var jump = chase.Update(frame,200);
         check(jump.Beat == ChaseBeat.Jump && jump.Speech == "Jumping right.", "Do not turn before first impact");
         frame.Machine=null;
+        check(walk.BridgeRetreat(frame,town,chase.Turn,200)==null &&
+            walk.Step(frame,town,new[]{end},4252,200)==8, "Keep heading to town throughout the first jump");
         check(chase.Update(frame,790)==default, "Arc leaving viewport is not a landing");
         frame.MachineJump=false;
         frame.BridgeImpact=1;
         var landing = chase.Update(frame,1530);
         check(landing.Urgent && landing.Beat == ChaseBeat.Land && landing.Speech.StartsWith("Run left"),
             "First impact cues the turn back across the bridge");
+        frame.Player = new MeshLocation(new FieldPoint(1341,-453,18),0);
+        check(walk.BridgeRetreat(frame,town,chase.Turn,1530)==4, "Reverse on the same update as the right impact");
+        var other = new AutoWalk();
+        check(other.BridgeRetreat(frame,back,chase.Turn,1530)==null, "No bridge reversal for a return trip");
         check(chase.Update(frame,1610) == default, "An impact is announced once");
         frame.BridgeImpact=0;
         frame.Machine = new FieldPoint(1120,0,18);
         chase.Update(frame,3300);
         frame.MachineJump=true;
         frame.Machine = new FieldPoint(980,0,95);
+        frame.Player = new MeshLocation(new FieldPoint(-176,-453,18),0);
+        check(walk.BridgeRetreat(frame,town,chase.Turn,3300)==4, "Keep going left until the second jump");
         var second = chase.Update(frame,3380);
+        check(walk.BridgeRetreat(frame,town,chase.Turn,3380)==null &&
+            walk.Step(frame,town,new[]{end},4428,3380)==8, "Resume toward town with fresh distance and stall budget");
         check(second.Beat == ChaseBeat.Jump && second.Speech.StartsWith("Run right"), "Turn on second jump");
         frame.Machine=null;
         frame.MachineJump=false;
         frame.BridgeImpact=-1;
         check(chase.Update(frame,4500).Speech.StartsWith("Landed left"), "Second impact is on the left");
+        check(chase.Turn==BridgeTurn.Right, "The left impact does not reverse the walk again");
         chase.Reset();
+        check(chase.Turn==BridgeTurn.None, "Losing control clears the bridge turn");
+        foreach (int destination in new[]{330,331,333})
+        {
+            town.Destination=destination;
+            var lost = new AutoWalk();
+            check(lost.BridgeRetreat(frame,town,BridgeTurn.Left,0)==4 &&
+                lost.BridgeRetreat(frame,town,BridgeTurn.Left,2000)==0, "Stop on a stalled retreat to " + destination);
+        }
+        frame.Player = new MeshLocation(new FieldPoint(-1570,-453,18),0);
+        check(walk.BridgeRetreat(frame,town,BridgeTurn.Left,5000)==0, "Bound the retreat if no second arc is seen");
         check(chase.Update(frame,4600).Beat == null, "No stale impact after losing control");
         frame.StoryProgress=92;
         check(chase.Update(frame,4700)==default, "No evacuation cues on the outward journey");
+        check(walk.BridgeRetreat(frame,town,BridgeTurn.Left,5200)==null, "No retreat on the outbound exam");
         frame.Id=328; frame.StoryProgress=125;
+        var slope = new AutoWalk();
+        var far = new FieldPoint(-1570,-1000,18);
+        check(slope.Step(frame,back,new[]{far},547,5200)==18, "Walk downhill instead of running on the escape");
+        check(slope.Step(frame,back,new[]{far},547,7400)==0, "A blocked step cannot press Cancel alone");
+        check(new AutoWalk().Step(frame,town,new[]{far},547,5200)==2, "No walk modifier on another target");
+        frame.StoryProgress=92;
+        check(new AutoWalk().Step(frame,back,new[]{far},547,5200)==2, "No modifier on a normal visit");
+        frame.StoryProgress=125;
         check(chase.Update(frame,4800).Speech.StartsWith("Walk down"), "Walking warning on the slope");
         frame.Id=326;
         frame.Targets.Add(new FieldTarget(400,"Mountain path",CueKind.Exit,frame.Player,6));

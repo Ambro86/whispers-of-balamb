@@ -277,7 +277,7 @@ internal static class StoryNavigation
         (323 or 324, 125) => t.Destination == 328,
         (328, 125) => t.Destination == 322,
         (322, 125) => t.Destination == 321,
-        (321, 125) => t.Destination is 330 or 331 or 333,
+        (321, 125) => DolletChase.TownExit(t.Destination),
         (333, 125) => t.Destination == 344 || t.Id == 400 && t.Label == "Town street",
         (330 or 332, 125) => t.Destination == 344,
         (344, 125) => t.Destination == 342,

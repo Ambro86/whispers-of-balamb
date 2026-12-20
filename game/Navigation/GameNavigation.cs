@@ -289,7 +289,9 @@ internal sealed class GameNavigation
 
     private void ReportChase(FieldSnapshot frame, long now)
     {
+        var previous = chase.Turn;
         var cue = chase.Update(frame, now);
+        if (walking != null && previous != chase.Turn) steerDue = beaconDue = 0;
         if (cue.Beat is ChaseBeat beat)
         {
             audio.PlayMachine(cue.Pan, beat);
@@ -608,6 +610,20 @@ internal sealed class GameNavigation
         Speak(NavigationSpeech.Arrival(frame, target));
     }
 
+    private bool Drive(int fieldId, int input, long now)
+    {
+        int result = input == 0 ? 0 : pad.Drive(fieldId, input);
+        if (result != 1)
+        {
+            EndWalk();
+            Speak(input == 0 ? "Path blocked. Auto-walk stopped." :
+                result == -1 ? "Auto-walk unavailable." : "Auto-walk stopped.");
+            return false;
+        }
+        steerDue = now + 24;
+        return true;
+    }
+
     private void UpdateBeacon(FieldSnapshot frame, long now)
     {
         FieldTarget target = SelectedTarget(frame);
@@ -629,6 +645,16 @@ internal sealed class GameNavigation
             return;
         }
         if (now < (walking == null ? beaconDue : steerDue)) return;
+        if (walking?.BridgeRetreat(frame, target, chase.Turn, now) is int retreat)
+        {
+            routeBlocked = false;
+            if (Drive(frame.Id, retreat, now) && now >= beaconDue)
+            {
+                audio.Play(BeaconVoice, CueKind.Beacon, 270, 0.92);
+                beaconDue = now + 500;
+            }
+            return;
+        }
         var route = frame.Terrain == null
             ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
             : frame.Terrain.FindRoute(frame.Player.Position, target);
@@ -684,17 +710,8 @@ internal sealed class GameNavigation
 
         if (walking != null)
         {
-            int direction = walking.Step(frame, target, route, distance, now);
-            int result = direction == 0 ? 0 : pad.Drive(frame.Id, direction);
-            if (result != 1)
-            {
-                EndWalk();
-                Speak(direction == 0 ? "Path blocked. Auto-walk stopped." :
-                    result == -1 ? "Auto-walk unavailable." : "Auto-walk stopped.");
-                return;
-            }
-            steerDue = now + 24;
-            if (now < beaconDue) return;
+            int input = walking.Step(frame, target, route, distance, now);
+            if (!Drive(frame.Id, input, now) || now < beaconDue) return;
         }
         if (route.Count == 0) return;
 
