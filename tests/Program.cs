@@ -17,4 +17,5 @@ BattlePartyChecks.Run(Check);
 ChaseChecks.Run(Check);
 PrismSelectionChecks.Run(Check);
 ProfileLocationChecks.Run(Check);
+LauncherChoiceChecks.Run(Check);
 Console.WriteLine($"{count} checks passed.");

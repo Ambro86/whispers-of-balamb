@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Linux (Proton) package only. Steam's command names FFVIII_LAUNCHER.exe; the mod
+       manager's launch wrapper puts this program in its place, and it runs the stock launcher
+       with the accessibility hooks applied in memory. See LINUX.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>Ff8.Launcher.Proton</AssemblyName>
+    <RootNamespace>Ff8.Launcher.Proton</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x86</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Patch\LauncherPatcher.cs" Link="LauncherPatcher.cs" />
+    <Compile Include="..\..\game\Host\SameFile.cs" Link="SameFile.cs" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+</Project>

@@ -15,6 +15,9 @@
     <Compile Include="..\launcher\Runtime\PrismNativeSpeaker.cs" />
     <Compile Include="..\game\Host\SameFile.cs" />
     <Compile Include="..\game\Host\ProfileLocation.cs" />
+    <Compile Include="..\launcher\Patch\LauncherPatcher.cs" />
+    <Compile Include="..\launcher\Proton\LauncherChoice.cs" />
     <PackageReference Include="NAudio.WinMM" Version="2.3.0" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
 </Project>
