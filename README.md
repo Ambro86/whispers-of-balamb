@@ -20,6 +20,17 @@ Close the game and its launcher. The game needs the [Windows x86 .NET 9 Runtime]
 2. Run **Install.cmd**. Select the game folder if prompted. It contains FFVIII.exe and FFVIII_LAUNCHER.exe. You can also pass the quoted folder path to Install.cmd.
 3. Keep the extracted folder. Run **Restore.cmd** to remove this installation and restore backed-up files. Use the same installation method to update. Restore before switching methods.
 
+### Linux (Steam with Proton)
+
+Use the ZIP ending in **beta-linux.zip**, not the Windows ZIP or Amethyst. Speech needs the [Linda](https://github.com/getlinda/linda) screen reader. This ZIP carries a test release of Prism 1.0, the first Prism that can reach Linda from a 32-bit game. Orca alone and the Steam Deck are not supported yet.
+
+1. Start the game once from Steam and quit, so Proton creates its prefix. Close the game.
+2. Extract the ZIP outside the game folder. In a terminal in that folder run `python3 install-linux.py status`, then `python3 install-linux.py install-dotnet` for the x86 .NET 9 runtime.
+3. Run `linda --setup-wine --wine-prefix` with the prefix path the script prints, then `python3 install-linux.py install`.
+4. Enter the Steam launch option the script prints. Start Linda, then the game.
+
+`python3 install-linux.py remove` restores the original files. Requirements, the launch option and what has been tested are in [Linux support](LINUX.md).
+
 Setup checks the original game and launcher and stops on conflicting files. If another mod owns dinput8.dll, keep a backup and resolve the conflict first. The Japanese executable and the non-remastered PC edition are unsupported.
 
 ## First launch
