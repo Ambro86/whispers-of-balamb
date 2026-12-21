@@ -18,3 +18,4 @@ build/
 *.pth
 *.safetensors
 *.env
+__pycache__/
