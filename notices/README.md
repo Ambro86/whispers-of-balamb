@@ -10,7 +10,6 @@ Whispers of Balamb is an independent accessibility project by buu420. The mod's 
 - [Prism 0.18.0](https://github.com/ethindp/prism/tree/v0.18.0), x86 build from Blind Soldier. See Prism/LICENSE, Prism/NOTICE and Prism/LICENSES for Prism and its components. The Linux (Proton) package carries a 32-bit build of [Prism 1.0](https://github.com/ethindp/prism) instead (MPL-2.0, unmodified source; see LINUX.md), and its Prism folder holds that release's notices.
 - [NAudio.Core and NAudio.WinMM 2.3.0](https://github.com/naudio/NAudio). See NAudio.txt.
 - [Mono.Cecil 0.11.6](https://github.com/jbevain/cecil/tree/0.11.6), used by the local launcher patcher. (in the Linux package, by the launcher starter that patches in memory). See Cecil.txt.
-- Linux (Proton) package only: the [Microsoft .NET Runtime 9.0.23](https://github.com/dotnet/runtime/tree/v9.0.23) for Windows x86, unmodified except that `dotnet.exe` and `createdump.exe` are left out, in `Reloaded-II/Runtime/x86`. It is Microsoft's distributable code under its own license; see DotNet/LICENSE.txt and DotNet/ThirdPartyNotices.txt.
 - [Colorful.Console 1.2.2-reloaded](https://www.nuget.org/packages/Colorful.Console/1.2.2-reloaded), [Indieteur Steam Apps Management and VDF API 1.0.5](https://github.com/Indieteur/Steam-Apps-Management-API) and [McMaster.NETCore.Plugins 2.0.0](https://github.com/natemcmaster/DotNetCorePlugins) are loader dependencies. See Colorful.txt, Indieteur.txt and Plugins.txt.
 
 ## Audio

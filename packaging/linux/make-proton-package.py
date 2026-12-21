@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
 """Build the Proton package of a release from its Amethyst (AMM) ZIP. The AMM ZIP is not changed.
 
-  python packaging/linux/make-proton-package.py AMM.zip PRISM_DLL PRISM_SOURCE DOTNET_ZIP STARTER_DIR [OUT.zip]
+  python packaging/linux/make-proton-package.py AMM.zip PRISM_DLL PRISM_SOURCE STARTER_DIR [OUT.zip]
 
 AMM.zip       the finished ...-beta-amm.zip (Finalize.py amm), built from this source or newer.
 PRISM_DLL     a 32-bit (x86) prism.dll from Prism 1.0 or newer that you built yourself. Prism
               publishes no 32-bit Windows builds.
 PRISM_SOURCE  the Prism source checkout it was built from; its LICENSE, NOTICE and LICENSES/
               replace Prism 0.18.0's notices (MPL-2.0 asks for them).
-DOTNET_ZIP    Microsoft's dotnet-runtime-9.0.23-win-x86.zip, checked against Microsoft's SHA-512:
-              https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.23/dotnet-runtime-9.0.23-win-x86.zip
 STARTER_DIR   launcher/Proton/bin/Release/net48 after
               dotnet build launcher/Proton -c Release -p:DebugType=none
 OUT.zip       default: the AMM ZIP's name with "-amm.zip" replaced by "-proton.zip".
 
-The Proton package is what the Accessibility Mod Manager on Linux installs, unchanged manager
-2.0.17 and newer. Publish it as the release's "linuxPackage" (targetPlatform "proton") in the
+The Proton package is what the Accessibility Mod Manager on Linux installs, manager
+2.0.20 and newer. Publish it as the release's "linuxPackage" (targetPlatform "proton") in the
 catalog, next to the unchanged Windows packages. The game entry's exeName must be
 FFVIII_LAUNCHER.exe, the program Steam starts (see packaging/game.json).
 
@@ -28,16 +26,15 @@ What differs from the AMM ZIP, and why:
 - The Reloaded II profile ships with AppLocation "FFVIII.exe" (the game beside Reloaded-II);
   the field host accepts that form, and compares absolute paths as files (Proton runs the game
   from drive S:, while Z: names the same file).
-- Microsoft's x86 .NET 9 runtime is bundled in Reloaded-II/Runtime/x86, where dinput8.dll looks
-  first. A game prefix has no 32-bit .NET, and the manager installs only x64 runtimes. The
-  runtime is redistributed under the "Distributable Code" terms of its LICENSE.txt, which is
-  kept beside it and in WhispersOfBalamb/notices/DotNet/.
+- protonLaunch names Microsoft's x86 .NET 9 Desktop Runtime. The manager downloads it from Microsoft,
+  checks the SHA-512 and installs it in the game's prefix, where dinput8.dll looks as on Windows.
+  Managers before 2.0.20 install only the x64 runtime and fail the SHA-512 check.
 - prism.dll in FF8LauncherAccess/ and in the field mod folder is the given Prism 1.0 x86 build;
   WhispersOfBalamb/notices/Prism/ holds that Prism's notices. Windows packages keep Prism 0.18.0.
 - dinput8.dll is loaded with the Wine override dinput8=n,b, which the manager's launch wrapper
   adds to Steam's environment.
-- Windows-only dependencies (x86 .NET installer, .NET Framework 4.8) are left out: the runtime
-  is bundled, and the launcher runs on Proton's Wine Mono.
+- Windows-only dependencies (x86 .NET installer, .NET Framework 4.8) are left out: the manager
+  installs the runtime, and the launcher runs on Proton's Wine Mono.
 """
 import hashlib
 import json
@@ -60,15 +57,13 @@ STARTER_FILES = {
     "Mono.Cecil.Rocks.dll": "FF8LauncherAccess/Mono.Cecil.Rocks.dll",
 }
 PROFILE = "Reloaded-II/Apps/ffviii.exe/AppConfig.json"
-RUNTIME = "Reloaded-II/Runtime/x86/"
 DOTNET_VERSION = "9.0.23"
 # From https://builds.dotnet.microsoft.com/dotnet/release-metadata/9.0/releases.json
-# (release 9.0.23, runtime, rid win-x86, dotnet-runtime-win-x86.zip), read 2026-12-21.
-DOTNET_ZIP_SHA512 = (
-    "da998cf77895ccca1776d9f274a19ec176b4cf6b90a7e5e702723b3bde0adf6d"
-    "0768b0e26df66d8a06729e2c3679f91a359a4a050b6cbdc116a57449fff7659d"
+# (release 9.0.23, windowsdesktop, rid win-x86, windowsdesktop-runtime-win-x86.exe), read 2026-12-21.
+DOTNET_INSTALLER_SHA512 = (
+    "a728178da6c01241f8f84bd68c4b070a4b23b4fdc89a77304be7cdffe7ec742e"
+    "b5aa997205c80119f2f97ec532a6672131623affa0f8feda86ab960c2bcf0248"
 )
-DOTNET_NOTICES = ("LICENSE.txt", "ThirdPartyNotices.txt")
 PRISM_TARGETS = ("FF8LauncherAccess/prism.dll", "Reloaded-II/Mods/ff8.accessibility.field/prism.dll")
 PRISM_NOTICES = "WhispersOfBalamb/notices/Prism/"
 REQUIRED = ("dinput8.dll", "Ff8.Launcher.Accessibility.dll", "Reloaded-II/portable.txt",
@@ -82,13 +77,11 @@ PRISM_EXPORTS = (
     "prism_backend_free", "prism_error_string", "prism_backend_get_features", "prism_backend_initialize",
 )
 # Text that exists only in builds with Linux support. An older build would not work here:
-# the speaker's PrismConfig must match Prism 1.0, dinput8.dll must find the bundled runtime,
-# and the field host must accept the shipped profile.
+# the speaker's PrismConfig must match Prism 1.0, and the field host must accept the shipped profile.
 MARKERS = {
     "Ff8.Launcher.Accessibility.dll": "Wine detected: Prism speaks through ".encode("utf-16-le"),
     "Reloaded-II/Mods/ff8.accessibility.field/Ff8.Accessibility.Reloaded.dll":
         "Wine detected: Prism speaks through ".encode("utf-16-le"),
-    "dinput8.dll": b"Reloaded-II\\Runtime\\x86 or Program Files (x86)",
     "Reloaded-II/Loader/X86/Ff8.FieldHost.dll": b"ProfileLocation",
 }
 # Nothing from the game may be in the package, and no setup tooling.
@@ -150,28 +143,6 @@ def prism_notices(source):
     return {p.relative_to(source).as_posix(): p.read_bytes() for p in wanted}
 
 
-def dotnet_runtime(path):
-    """The runtime files the game needs: hostfxr, the shared framework and the license texts."""
-    data = pathlib.Path(path).read_bytes()
-    if hashlib.sha512(data).hexdigest() != DOTNET_ZIP_SHA512:
-        raise PackageError(f"DOTNET_ZIP is not Microsoft's dotnet-runtime-{DOTNET_VERSION}-win-x86.zip (SHA-512 differs).")
-    files = {}
-    with zipfile.ZipFile(path) as archive:
-        for entry in archive.infolist():
-            name = entry.filename
-            # The two programs are not needed: hostfxr finds the runtime from its own folder,
-            # and createdump.exe only writes crash dumps.
-            if entry.is_dir() or name == "dotnet.exe" or name.endswith("/createdump.exe"):
-                continue
-            if not (name in DOTNET_NOTICES or name.startswith(f"host/fxr/{DOTNET_VERSION}/") or
-                    name.startswith(f"shared/Microsoft.NETCore.App/{DOTNET_VERSION}/")):
-                raise PackageError(f"Unexpected file in the .NET runtime ZIP: {name}")
-            files[name] = archive.read(entry)
-    if f"host/fxr/{DOTNET_VERSION}/hostfxr.dll" not in files or pe_machine(files[f"host/fxr/{DOTNET_VERSION}/hostfxr.dll"]) != 0x14C:
-        raise PackageError("The .NET runtime ZIP has no x86 hostfxr.dll.")
-    return files
-
-
 def starter_files(folder):
     folder = pathlib.Path(folder)
     files = {}
@@ -203,7 +174,7 @@ def add(target, name, data):
     target.writestr(entry, data, zipfile.ZIP_DEFLATED)
 
 
-def build(amm_zip, prism_dll, prism_source, dotnet_zip, starter_dir, out=None):
+def build(amm_zip, prism_dll, prism_source, starter_dir, out=None):
     amm_zip = pathlib.Path(amm_zip)
     if not amm_zip.name.endswith("-amm.zip"):
         raise PackageError("Give the Amethyst ZIP (its name ends in -amm.zip).")
@@ -217,7 +188,6 @@ def build(amm_zip, prism_dll, prism_source, dotnet_zip, starter_dir, out=None):
     if missing:
         raise PackageError("PRISM_DLL lacks exports the mod uses: " + ", ".join(missing))
     notices = prism_notices(prism_source)
-    runtime = dotnet_runtime(dotnet_zip)
     starter = starter_files(starter_dir)
 
     with zipfile.ZipFile(amm_zip) as source:
@@ -246,8 +216,6 @@ def build(amm_zip, prism_dll, prism_source, dotnet_zip, starter_dir, out=None):
     mod_id = json.loads(files["Reloaded-II/Mods/ff8.accessibility.field/ModConfig.json"].decode("utf-8-sig"))["ModId"]
     files.update({t: prism for t in PRISM_TARGETS})
     files.update({PRISM_NOTICES + name: data for name, data in notices.items()})
-    files.update({RUNTIME + name: data for name, data in runtime.items()})
-    files.update({"WhispersOfBalamb/notices/DotNet/" + name: runtime[name] for name in DOTNET_NOTICES})
     files.update(starter)
     files[PROFILE] = profile(mod_id)
     files["WhispersOfBalamb/LINUX.md"] = (REPO / "LINUX.md").read_bytes()
@@ -274,6 +242,8 @@ def build(amm_zip, prism_dll, prism_source, dotnet_zip, starter_dir, out=None):
             "launchMode": "replaceExecutable",
             "launcherPath": STARTER,
             "wineDllOverrides": ["dinput8=n,b"],
+            "windowsDesktopRuntimeVersion": DOTNET_VERSION,
+            "windowsDesktopRuntimeSha512": DOTNET_INSTALLER_SHA512,
         },
         "installActions": [{"type": "copyFile", "source": p, "target": p} for p in paths],
         "dependencies": [],
@@ -294,7 +264,7 @@ def build(amm_zip, prism_dll, prism_source, dotnet_zip, starter_dir, out=None):
 
 
 def main(argv):
-    if len(argv) not in (6, 7):
+    if len(argv) not in (5, 6):
         sys.exit(__doc__)
     try:
         out, manifest, prism_hash = build(*argv[1:])

@@ -1,6 +1,6 @@
 # Whispers of Balamb on Linux (Steam with Proton)
 
-Whispers of Balamb is a Windows mod. Linux players install it from the Accessibility Mod Manager for Linux, version 2.0.17 or newer, which runs Windows mods through Steam's Proton. Each release has a separate **Proton package** (`…-beta-proton.zip`, the release's `linuxPackage` in the catalog). The manager picks it on Linux; Windows players keep the Windows ZIP and the Amethyst package, which are unchanged. This page explains what the Proton package does, what you need and what has been tested.
+Whispers of Balamb is a Windows mod. Linux players install it from the Accessibility Mod Manager for Linux, version 2.0.20 or newer, which runs Windows mods through Steam's Proton. Each release has a separate **Proton package** (`…-beta-proton.zip`, the release's `linuxPackage` in the catalog). The manager picks it on Linux; Windows players keep the Windows ZIP and the Amethyst package, which are unchanged. This page explains what the Proton package does, what you need and what has been tested.
 
 ## Why there is a separate Proton package
 
@@ -9,7 +9,7 @@ The manager on Linux installs a Proton package by copying files, checking their 
 | Windows packages | Proton package |
 |---|---|
 | `Prepare.ps1` patches your own `FFVIII_LAUNCHER.exe` and the patched copy replaces it. | `Ff8.Launcher.Proton.exe` is started in the launcher's place. It checks the stock launcher's hash, applies the same patch in memory, checks the result is byte for byte the Windows setup's launcher, and runs it. `FFVIII_LAUNCHER.exe` on disk is never changed, and no game file is shipped. |
-| The game needs the Windows x86 .NET 9 runtime installed on the PC. | Microsoft's x86 .NET 9 runtime is in `Reloaded-II\Runtime\x86`, where `dinput8.dll` looks first. Nothing is installed in the Wine prefix. |
+| The game needs the Windows x86 .NET 9 runtime installed on the PC. | The package names Microsoft's x86 .NET 9 Desktop Runtime. The manager downloads it from Microsoft, checks its SHA-512 and installs it in the game's Wine prefix, where `dinput8.dll` looks as on Windows. It stays there after uninstalling the mod. |
 | The Reloaded II profile names the absolute path of your `FFVIII.exe`. | The profile says `FFVIII.exe`, meaning the game beside the `Reloaded-II` folder. The manager only copies files, and Proton runs the game from drive `S:` while other tools name it through `Z:`; the field host now compares absolute paths as files, so both work. |
 | Prism 0.18.0 (x86). | Prism 1.0 (x86), see below. |
 
@@ -29,10 +29,10 @@ The mod's own code detects Wine (`ntdll` exports `wine_get_version`). On Windows
 ## What you need
 
 - Final Fantasy VIII Remastered from Steam, build 8131267, started at least once with Proton (this creates its prefix in `steamapps/compatdata/1026680`).
-- The Accessibility Mod Manager for Linux, 2.0.17 or newer.
+- The Accessibility Mod Manager for Linux, 2.0.20 or newer. Older versions cannot install 32-bit .NET.
 - Linda, running, with its Wine services set up in the game's prefix (step 2 below).
 
-Nothing else: no .NET for Linux, no .NET in the prefix, no .NET Framework 4.8 (the launcher runs on Proton's Wine Mono) and no Python.
+Nothing else: the manager installs .NET. There is no need for .NET for Linux, .NET Framework 4.8 (the launcher runs on Proton's Wine Mono) and no Python.
 
 ## Install
 
@@ -64,8 +64,9 @@ If you used the earlier hand installation or `install-linux.py` from a test buil
 | 2026-12-21 | In the game, Proton Experimental (experimental-11.0-20261209), Linda's Wine services set up in the prefix, this source's launcher and field mod assemblies with a Prism 1.0.0-rc1 x86 build, installed by hand with the launcher patched on disk | both logs: `Wine detected: Prism speaks through NVDA.`, `Prism initialized. Backend: NVDA`; speech heard in the launcher and in the game |
 | 2026-12-21 | The unchanged manager 2.0.17's own install code (catalog release with `linuxPackage`, `ProtonSteamInstallCoordinator`) on a Proton package built by `make-proton-package.py`, with stand-ins for Steam and the game folder | the Proton package is chosen and accepted; Steam's launch option becomes the user's Linda variables, then the manager's wrapper with `replaceExecutable`, `Ff8.Launcher.Proton.exe` and `dinput8=n,b`, then `%command%`; uninstall restores the launch option byte for byte and leaves only the original files. With the catalog naming `FFVIII.exe` the manager refuses the package, as expected |
 | 2026-12-21 | The manager's real wrapper program and Steam's expanded command, ending in Wine (11.23) in a throwaway prefix with Proton's `S:` and `Z:` drives, a copy of the stock launcher | the wrapper passes `Z:\…\FFVIII_LAUNCHER.exe` to `Ff8.Launcher.Proton.exe`, which runs from `S:`; it patched the launcher in memory under Wine Mono to exactly `A72BD44E…3051` and ran it. That launcher then stopped where the stock one does without Steam and sound, which this test did not provide |
-| 2026-12-21 | A stand-in `FFVIII.exe` (it only loads `dinput8.dll`) in that installed folder, with the wrapper's Wine setting, in a prefix with no .NET installed | `dinput8.dll` started the bundled x86 .NET 9.0.23 runtime, the field host accepted the `FFVIII.exe` profile, and the field mod started (`Reloaded II loaded the FFVIII field mod from its portable profile.`). A `Z:` profile was accepted too; a profile for another file was refused. The 0.1.231 host refused both forms, and the 0.1.231 bootstrap found no runtime |
-| 2026-12-21 | `tests` (.NET 10 on Linux) and `packaging/linux/test_proton_packaging.py` | 282 checks and 12 tests pass |
+| 2026-12-21 | A stand-in `FFVIII.exe` (it only loads `dinput8.dll`) in that installed folder, with the wrapper's Wine setting, in a prefix with no .NET installed | (an earlier package that carried the runtime itself) `dinput8.dll` started the x86 .NET 9.0.23 runtime, the field host accepted the `FFVIII.exe` profile, and the field mod started (`Reloaded II loaded the FFVIII field mod from its portable profile.`). A `Z:` profile was accepted too; a profile for another file was refused. The 0.1.231 host refused both forms, and the 0.1.231 bootstrap found no runtime |
+| 2026-12-21 | This package with manager 2.0.20's install code and real Proton 11.0, in a throwaway prefix with a stand-in `FFVIII.exe` | the manager downloaded and installed the x86 .NET Desktop Runtime 9.0.23; `dinput8.dll` found it and the field mod started. With that .NET folder moved away it did not start (`Path not found`). Uninstalling restored the launch option and the game folder |
+| 2026-12-21 | `tests` (.NET 10 on Linux) and `packaging/linux/test_proton_packaging.py` | 329 checks and 11 tests pass |
 
 Not tested: a full start through real Steam and Proton with the manager (the launcher window, the game and speech after a manager install); real Windows; a Prism 1.0 x86 or `dinput8.dll` built with MSVC (the tests used clang-cl builds); Orca or Speech Dispatcher (no 32-bit bridge exists); the Steam Deck; Flatpak Steam.
 
@@ -75,7 +76,3 @@ Not tested: a full start through real Steam and Proton with the manager (the lau
 - **Steam Deck:** not covered. Linda's helpers do not reach inside Steam's container there.
 - **Silent NVDA without Linda:** under Wine, Prism 1.0's NVDA probe can report success even when nothing serves NVDA (Wine clears the call's error status). Then the log says `Prism speaks through NVDA` and nothing is heard. If that happens, check that Linda runs, that `linda --setup-wine` was done for this prefix and that the launch option has Linda's variables. For this 32-bit game nothing else could speak anyway.
 - **Another launcher build:** if Steam updates `FFVIII_LAUNCHER.exe`, `Ff8.Launcher.Proton.exe` starts it without launcher accessibility and writes the reason to `FF8LauncherAccess/launcher.log`. The game itself still starts with the mod, as long as `FFVIII.exe` is still build 8131267.
-
-## The bundled .NET runtime
-
-`Reloaded-II/Runtime/x86` holds Microsoft's .NET Runtime 9.0.23 for Windows x86 from `https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.23/dotnet-runtime-9.0.23-win-x86.zip` (SHA-512 checked by the package tool against Microsoft's release metadata), without `dotnet.exe` and `createdump.exe`, which are not needed. Its own `LICENSE.txt` (Microsoft .NET Library license) allows distributing it with a program under its "Distributable Code" terms; that license and `ThirdPartyNotices.txt` are kept beside it and in `WhispersOfBalamb/notices/DotNet/`.

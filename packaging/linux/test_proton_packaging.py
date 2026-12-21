@@ -34,12 +34,12 @@ def pe(machine=0x14C, extra=b""):
 
 
 class Inputs:
-    """Stand-ins for the AMM ZIP, Prism, Prism's source, Microsoft's runtime ZIP and the starter."""
+    """Stand-ins for the AMM ZIP, Prism, Prism's source and the starter."""
 
     def __init__(self, root, drop_marker=None, prism=NEW_PRISM):
         self.root = root
         files = {
-            "dinput8.dll": b"x" + packager.MARKERS["dinput8.dll"],
+            "dinput8.dll": b"bootstrap",
             "Ff8.Launcher.Accessibility.dll": packager.MARKERS["Ff8.Launcher.Accessibility.dll"],
             "Reloaded-II/portable.txt": b"",
             "Reloaded-II/Loader/X86/Ff8.FieldHost.dll": packager.MARKERS["Reloaded-II/Loader/X86/Ff8.FieldHost.dll"],
@@ -76,16 +76,6 @@ class Inputs:
         (self.prism_source / "NOTICE").write_bytes(b"notice")
         (self.prism_source / "LICENSES" / "fmt" / "LICENSE").write_bytes(b"fmt")
 
-        self.dotnet = root / "dotnet-runtime-9.0.23-win-x86.zip"
-        with zipfile.ZipFile(self.dotnet, "w") as z:
-            z.writestr("dotnet.exe", pe())
-            z.writestr("LICENSE.txt", b"MICROSOFT .NET LIBRARY")
-            z.writestr("ThirdPartyNotices.txt", b"notices")
-            z.writestr("host/fxr/9.0.23/hostfxr.dll", pe())
-            z.writestr("shared/Microsoft.NETCore.App/9.0.23/coreclr.dll", pe())
-            z.writestr("shared/Microsoft.NETCore.App/9.0.23/createdump.exe", pe())
-        self.dotnet_sha512 = hashlib.sha512(self.dotnet.read_bytes()).hexdigest()
-
         self.starter = root / "starter"
         self.starter.mkdir()
         (self.starter / packager.STARTER).write_bytes(pe(extra=b"LauncherChoice"))
@@ -94,25 +84,24 @@ class Inputs:
         (self.starter / "Mono.Cecil.Rocks.dll").write_bytes(b"rocks")
 
     def build(self):
-        return packager.build(self.amm, self.prism, self.prism_source, self.dotnet, self.starter)
+        return packager.build(self.amm, self.prism, self.prism_source, self.starter)
 
 
 class PackageChecks(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="wob-proton-test-")
         self.root = pathlib.Path(self.temp.name)
-        self.saved = (packager.pe_exports, packager.DOTNET_ZIP_SHA512)
+        self.saved = packager.pe_exports
         packager.pe_exports = lambda data: (0x8664 if data == b"x64" else 0x14C, set(packager.PRISM_EXPORTS))
 
     def tearDown(self):
-        packager.pe_exports, packager.DOTNET_ZIP_SHA512 = self.saved
+        packager.pe_exports = self.saved
         self.temp.cleanup()
 
     def inputs(self, **options):
         folder = self.root / f"case{len(list(self.root.iterdir()))}"
         folder.mkdir()
         made = Inputs(folder, **options)
-        packager.DOTNET_ZIP_SHA512 = made.dotnet_sha512
         return made
 
     def test_package_is_what_the_mod_manager_expects(self):
@@ -124,7 +113,10 @@ class PackageChecks(unittest.TestCase):
         self.assertEqual(manifest["protonLaunch"], {
             "steamAppId": "1026680", "gameDisplayName": "FINAL FANTASY VIII Remastered",
             "gameExecutable": "FFVIII_LAUNCHER.exe", "launchMode": "replaceExecutable",
-            "launcherPath": "Ff8.Launcher.Proton.exe", "wineDllOverrides": ["dinput8=n,b"]})
+            "launcherPath": "Ff8.Launcher.Proton.exe", "wineDllOverrides": ["dinput8=n,b"],
+            "windowsDesktopRuntimeVersion": "9.0.23",
+            "windowsDesktopRuntimeSha512": packager.DOTNET_INSTALLER_SHA512})
+        self.assertRegex(packager.DOTNET_INSTALLER_SHA512, "^[0-9a-f]{128}$")
         self.assertNotIn("preInstall", manifest)
         self.assertEqual(manifest["dependencies"], [])
         with zipfile.ZipFile(out) as z:
@@ -149,15 +141,12 @@ class PackageChecks(unittest.TestCase):
                 self.assertEqual(z.read("files/" + target), NEW_PRISM)
             self.assertEqual(z.read("files/WhispersOfBalamb/notices/Prism/LICENSE"), b"MPL-2.0")
             self.assertIn("WhispersOfBalamb/notices/Prism/LICENSES/fmt/LICENSE", names)
-            self.assertIn("Reloaded-II/Runtime/x86/host/fxr/9.0.23/hostfxr.dll", names)
-            self.assertIn("Reloaded-II/Runtime/x86/LICENSE.txt", names)
-            self.assertIn("WhispersOfBalamb/notices/DotNet/LICENSE.txt", names)
+            self.assertFalse(any(n.startswith("Reloaded-II/Runtime/") or "/DotNet/" in n for n in names))
             self.assertIn("FF8LauncherAccess/Mono.Cecil.dll", names)
             self.assertIn("WhispersOfBalamb/LINUX.md", names)
             for left_out in ("Prepare.ps1", "Build/Inventory.json", "Build/Launcher.local",
-                             "Reloaded-II/Runtime/x86/dotnet.exe", "FFVIII_LAUNCHER.exe"):
+                             "FFVIII_LAUNCHER.exe"):
                 self.assertNotIn(left_out, names)
-            self.assertFalse(any(n.endswith("createdump.exe") for n in names))
 
     def test_builds_without_linux_support_are_refused(self):
         for path in packager.MARKERS:
@@ -171,12 +160,6 @@ class PackageChecks(unittest.TestCase):
     def test_a_64_bit_prism_is_refused(self):
         with self.assertRaisesRegex(packager.PackageError, "not a 32-bit"):
             self.inputs(prism=b"x64").build()
-
-    def test_another_dotnet_download_is_refused(self):
-        made = self.inputs()
-        packager.DOTNET_ZIP_SHA512 = "0" * 128
-        with self.assertRaisesRegex(packager.PackageError, "SHA-512 differs"):
-            made.build()
 
     def test_a_missing_starter_is_refused(self):
         made = self.inputs()
@@ -195,10 +178,11 @@ class SourceAgreementChecks(unittest.TestCase):
         marker = packager.MARKERS["Ff8.Launcher.Accessibility.dll"].decode("utf-16-le")
         self.assertIn('"' + marker, self.read("launcher/Runtime/PrismNativeSpeaker.cs"))
 
-    def test_bootstrap_marker_is_the_bootstrap_error_text(self):
-        marker = packager.MARKERS["dinput8.dll"].decode("ascii").replace("\\", "\\\\")
-        self.assertIn(marker, self.read("game/native/dinput8.cpp"))
-        self.assertIn('L"Runtime" / L"x86"', self.read("game/native/dinput8.cpp"))
+    def test_bootstrap_looks_where_the_manager_installs_dotnet(self):
+        source = self.read("game/native/dinput8.cpp")
+        self.assertIn('L"ProgramFiles(x86)"', source)
+        self.assertIn('L"9."', source)
+        self.assertTrue(packager.DOTNET_VERSION.startswith("9."))
 
     def test_host_and_starter_markers_are_type_names(self):
         self.assertIn("static class ProfileLocation", self.read("game/Host/ProfileLocation.cs"))

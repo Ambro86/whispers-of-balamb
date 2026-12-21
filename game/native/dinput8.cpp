@@ -34,12 +34,17 @@ T host_export(HMODULE module, const char* name) {
     return function;
 }
 
-// The newest 9.x hostfxr.dll below <dotnet root>\host\fxr, or an empty path when there is none.
-std::filesystem::path newest_hostfxr(const std::filesystem::path& dotnet_root) {
+std::filesystem::path hostfxr_path() {
+    // The x86 desktop runtime used by Blind Soldier. Keep the selection
+    // local to this process and leave the machine's Reloaded settings alone.
+    wchar_t program_files[MAX_PATH]{};
+    const auto size = GetEnvironmentVariableW(L"ProgramFiles(x86)", program_files, static_cast<DWORD>(std::size(program_files)));
+    if (!size || size >= std::size(program_files))
+        throw std::runtime_error("The 32-bit Program Files directory is unavailable.");
+    const auto versions = std::filesystem::path(program_files) / L"dotnet" / L"host" / L"fxr";
     std::tuple<unsigned long, unsigned long> newest{};
     std::filesystem::path selected;
-    std::error_code missing;
-    for (const auto& entry : std::filesystem::directory_iterator(dotnet_root / L"host" / L"fxr", missing)) {
+    for (const auto& entry : std::filesystem::directory_iterator(versions)) {
         const auto name = entry.path().filename().wstring();
         if (!entry.is_directory() || name.compare(0, 2, L"9.") != 0) continue;
         wchar_t* end{};
@@ -55,30 +60,12 @@ std::filesystem::path newest_hostfxr(const std::filesystem::path& dotnet_root) {
             newest = version;
         }
     }
-    return selected;
-}
-
-std::filesystem::path hostfxr_path(const std::filesystem::path& root) {
-    // The Linux (Proton) package carries Microsoft's x86 runtime in Reloaded-II\Runtime\x86:
-    // a game prefix has no 32-bit .NET, and the mod manager installs only x64 runtimes.
-    // hostfxr takes the runtime root from its own location, so nothing machine-wide changes.
-    // The Windows packages have no such folder and keep using Program Files (x86) below.
-    if (auto bundled = newest_hostfxr(root / L"Runtime" / L"x86"); !bundled.empty())
-        return bundled;
-
-    // The x86 desktop runtime used by Blind Soldier. Keep the selection
-    // local to this process and leave the machine's Reloaded settings alone.
-    wchar_t program_files[MAX_PATH]{};
-    const auto size = GetEnvironmentVariableW(L"ProgramFiles(x86)", program_files, static_cast<DWORD>(std::size(program_files)));
-    if (!size || size >= std::size(program_files))
-        throw std::runtime_error("The 32-bit Program Files directory is unavailable.");
-    const auto selected = newest_hostfxr(std::filesystem::path(program_files) / L"dotnet");
-    if (selected.empty()) throw std::runtime_error("The 32-bit .NET 9 runtime was not found in Reloaded-II\\Runtime\\x86 or Program Files (x86).");
+    if (selected.empty()) throw std::runtime_error("The 32-bit .NET 9 runtime was not found.");
     return selected;
 }
 
 int start_portable_host(const std::filesystem::path& root) {
-    const auto module = LoadLibraryExW(hostfxr_path(root).c_str(), nullptr,
+    const auto module = LoadLibraryExW(hostfxr_path().c_str(), nullptr,
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) throw std::runtime_error("Could not load the 32-bit .NET 9 host.");
     using Initialize = int (__cdecl*)(const wchar_t*, const void*, void**);

@@ -57,18 +57,17 @@ Test both packages on isolated installations before distributing. Check launcher
 
 ## Linux (Proton) package
 
-The Windows ZIP and the Amethyst package keep Prism 0.18.0. The Proton package, which the Accessibility Mod Manager installs on Linux, is made from the finished Amethyst ZIP with a 32-bit Prism 1.0 that you build, Microsoft's x86 .NET 9 runtime ZIP and the Proton launcher starter. [Linux support](LINUX.md) explains each part. The Amethyst ZIP is only read, not changed.
+The Windows ZIP and the Amethyst package keep Prism 0.18.0. The Proton package, which the Accessibility Mod Manager installs on Linux, is made from the finished Amethyst ZIP with a 32-bit Prism 1.0 that you build and the Proton launcher starter. [Linux support](LINUX.md) explains each part. The Amethyst ZIP is only read, not changed.
 
 ```powershell
 dotnet build launcher\Proton -c Release -p:DebugType=none
-Invoke-WebRequest https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.23/dotnet-runtime-9.0.23-win-x86.zip -OutFile C:\build\dotnet-runtime-9.0.23-win-x86.zip
-python packaging\linux\make-proton-package.py "$out\archives\WhispersOfBalamb-v0.1.231-beta-amm.zip" C:\build\prism-x86\bin\Release\prism.dll C:\build\prism-src C:\build\dotnet-runtime-9.0.23-win-x86.zip launcher\Proton\bin\Release\net48
+python packaging\linux\make-proton-package.py "$out\archives\WhispersOfBalamb-v0.1.231-beta-amm.zip" C:\build\prism-x86\bin\Release\prism.dll C:\build\prism-src launcher\Proton\bin\Release\net48
 python packaging\linux\test_proton_packaging.py
 ```
 
-The tool writes `…-beta-proton.zip` with its own manifest (`targetPlatform` `proton`, `protonLaunch` with `replaceExecutable`, `Ff8.Launcher.Proton.exe` and `dinput8=n,b`). It leaves out `Prepare.ps1` and `Build\`, swaps both copies of `prism.dll`, replaces Prism's notices with those of the given source checkout, adds the runtime under `Reloaded-II\Runtime\x86` with its license, the starter and Mono.Cecil, a Reloaded II profile with `AppLocation` `FFVIII.exe` and `LINUX.md`. It refuses an Amethyst ZIP whose assemblies or `dinput8.dll` predate Linux support, a Prism DLL that is not x86, lacks one of the functions the mod binds or is the Windows packages' Prism, and a runtime ZIP whose SHA-512 is not Microsoft's. It prints the Prism hash and the package's SHA-256.
+The tool writes `…-beta-proton.zip` with its own manifest (`targetPlatform` `proton`, `protonLaunch` with `replaceExecutable`, `Ff8.Launcher.Proton.exe` and `dinput8=n,b`). It leaves out `Prepare.ps1` and `Build\`, swaps both copies of `prism.dll`, replaces Prism's notices with those of the given source checkout, names the x86 .NET 9 Desktop Runtime for the manager to install, and adds the starter and Mono.Cecil, a Reloaded II profile with `AppLocation` `FFVIII.exe` and `LINUX.md`. It refuses an Amethyst ZIP whose assemblies predate Linux support, a Prism DLL that is not x86, lacks one of the functions the mod binds or is the Windows packages' Prism. It prints the Prism hash and the package's SHA-256.
 
-Publish the package with the release and add it to the catalog release as `linuxPackage` with `targetPlatform` `proton`, its URL and SHA-256. The game entry's `exeName` must be `FFVIII_LAUNCHER.exe` (as in `packaging/game.json`), because that is what Steam starts and what the manager's launch wrapper looks for. A new runtime patch release needs the version and SHA-512 in `make-proton-package.py` updated from Microsoft's `release-metadata/9.0/releases.json`.
+Publish the package with the release and add it to the catalog release as `linuxPackage` with `targetPlatform` `proton`, its URL and SHA-256. The game entry's `exeName` must be `FFVIII_LAUNCHER.exe` (as in `packaging/game.json`), because that is what Steam starts and what the manager's launch wrapper looks for. To move to a newer runtime patch, update the version and the installer's SHA-512 in `make-proton-package.py` from Microsoft's `release-metadata/9.0/releases.json`.
 
 Prism publishes no 32-bit Windows builds. Build Prism 1.0 (currently [v1.0.0-rc1](https://github.com/ethindp/prism/tree/v1.0.0-rc1)) for Win32 with Visual Studio from an unmodified checkout:
 
