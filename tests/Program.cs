@@ -6,6 +6,7 @@ void Check(bool passed, string description)
     Console.WriteLine("PASS " + description);
     count++;
 }
+SelectionChecks.Run(Check);
 GunbladeChecks.Run(Check);
 RankChecks.Run(Check);
 AutoWalkChecks.Run(Check);

@@ -45,8 +45,10 @@ internal sealed class TripleTriadSpeech
     private readonly GuestMemory memory;
     private readonly TextWindowReader text;
     private readonly byte[] attributes = new byte[5];
-    private readonly byte[] cardPosition = new byte[12];
-    private readonly byte[] boardCell = new byte[8];
+    private const int CardStride = 0x24, CellOffset = (int)(BoardCells - FirstCard);
+    private const int MatchBytes = CellOffset + 2 * 0x28 + 3 * 8;
+    private readonly byte[] match = new byte[MatchBytes];
+    private readonly byte[] matchCheck = new byte[MatchBytes];
     private readonly byte[] deckLayout = new byte[0x15];
     private readonly byte[] deckLayoutRecheck = new byte[0x15];
 
@@ -123,97 +125,119 @@ internal sealed class TripleTriadSpeech
             !memory.Word(CursorPositions + (uint)zone * 4 + 2, out ushort row) ||
             !memory.Dword(Rules, out uint rules)) return null;
 
-        bool open = (rules & 1) != 0;
-        bool elemental = (rules & 0x80) != 0;
-        var board = new BoardCard?[9];
-        var hand = new BoardCard?[5];
-        var opponent = new BoardCard?[5];
-        int score = 0;
-        int opponentCount = 0;
-        for (uint i = 0; i < 10; i++)
-        {
-            uint address = FirstCard + i * 0x24;
-            if (!memory.Read(address + 4, cardPosition, cardPosition.Length) || (cardPosition[0] & 1) == 0)
-                return null;
-            bool yours = (cardPosition[4] & 1) != 0;
-            if (yours) score++;
-            int area = cardPosition[8], x = cardPosition[9], y = cardPosition[10];
-            if (area > 2 || y > 4 || (area == 2 && (x > 2 || y > 2))) return null;
-            if (area == 0) opponentCount++;
-            // The Open rule and the native face orientation govern what can be seen.
-            if (area == 0 && (!open || !memory.Word(address + 0x16, out ushort facing) || facing != 0)) continue;
-            if (!memory.Byte(address, out byte id) || id >= CardCount) return null;
-            bool showModifier = area == 2 && elemental && memory.Byte(address + 1, out byte animation) && animation == 0;
-            var card = new BoardCard(id, yours, showModifier);
-            if (area == 2) board[y * 3 + x] = card;
-            else (area == 1 ? hand : opponent)[y] = card;
-        }
-
-        string selection;
-        if (zone == 3 && column < 3 && row < 3)
-        {
-            var card = board[row * 3 + column];
-            string location = CellName(column, row);
-            if (card is BoardCard placed && TryDescribePlaced(placed, column, row, out string label))
-                selection = $"{location}. {OwnerName(placed)} {label}";
-            else if (card == null)
-            {
-                if (!memory.Byte(BoardCells + 0x28u * row + 8u * column + 5, out byte element)) return null;
-                selection = $"{location}, empty";
-                if (ElementName(element) is string name) selection += ", " + name;
-            }
-            else return null;
-        }
-        else if (zone is 1 or 2 && row < 5)
-        {
-            var card = (zone == 2 ? hand : opponent)[row];
-            string title = zone == 2 ? "Your card" : "Opponent card";
-            if (zone == 1 && !open) selection = $"{title} {row + 1}, face down";
-            else if (card is BoardCard focus && TryDescribe(focus.Id, out string label))
-                selection = $"{title} {row + 1}. {label}";
-            else return null;
-        }
-        else return null;
-
-        var context = new List<string> { $"Your turn. Score {score} to {10 - score}." };
-        if (!open) context.Add($"Opponent has {opponentCount} face-down {(opponentCount == 1 ? "card" : "cards")}.");
-        else
-        {
-            var visibleHand = new List<string>();
-            for (int i = 0; i < opponent.Length; i++)
-            {
-                if (opponent[i] is BoardCard card && TryDescribe(card.Id, out string label))
-                    visibleHand.Add($"Card {i + 1}. {label}.");
-            }
-            if (visibleHand.Count != 0) context.Add("Opponent's hand. " + string.Join(" ", visibleHand));
-        }
-        for (int i = 0; i < board.Length; i++)
-        {
-            if (board[i] is BoardCard card && TryDescribePlaced(card, i % 3, i / 3, out string label))
-                context.Add($"{CellName(i % 3, i / 3)}. {OwnerName(card)} {label}.");
-        }
-        if (!memory.Dword(Rules, out uint currentRules) || currentRules != rules ||
+        if (!memory.Read(FirstCard, match, MatchBytes)) return null;
+        MenuFocus? focus = DescribeMatch(owner, zone, column, row, rules, match, DescribeCard);
+        if (focus == null || !memory.Read(FirstCard, matchCheck, MatchBytes) ||
+            !match.AsSpan(0, 10 * CardStride).SequenceEqual(matchCheck.AsSpan(0, 10 * CardStride)) ||
+            !match.AsSpan(CellOffset).SequenceEqual(matchCheck.AsSpan(CellOffset)) ||
+            !memory.Dword(Rules, out uint currentRules) || currentRules != rules ||
             !memory.Dword(Turn, out uint currentTurn) || currentTurn != turn ||
             !memory.Byte(BoardInput, out byte currentInput) || currentInput != input ||
             !memory.Byte(BoardCursor, out byte currentZone) || currentZone != zone ||
             !memory.Word(CursorPositions + (uint)zone * 4, out ushort currentColumn) || currentColumn != column ||
             !memory.Word(CursorPositions + (uint)zone * 4 + 2, out ushort currentRow) || currentRow != row)
             return null;
-
-        return new MenuFocus(owner, column, row, selection, string.Join(" ", context));
+        return focus;
     }
 
-    private bool TryDescribePlaced(BoardCard card, int column, int row, out string description)
+    private string DescribeCard(byte id, string control) => TryDescribe(id, out var label, control) ? label : null;
+
+    internal static MenuFocus? DescribeMatch(MenuOwner owner, int zone, int column, int row, uint rules,
+        ReadOnlySpan<byte> snapshot, Func<byte, string, string> describe)
     {
-        if (!TryDescribe(card.Id, out description)) return false;
-        // The placed card displays its printed ranks and the cell's signed modifier.
-        if (card.ShowModifier && memory.Read(BoardCells + (uint)(0x28 * row + 8 * column), boardCell, boardCell.Length) &&
-            (boardCell[0] & 2) != 0 && boardCell[2] == card.Id)
+        if (snapshot.Length < MatchBytes || zone is < 1 or > 3 || row < 0 || column < 0) return null;
+        bool open = (rules & 1) != 0;
+        var board = new string[9];
+        var hand = new string[5];
+        var opponent = new string[5];
+        int score = 0, opponentCount = 0;
+        for (int i = 0; i < 10; i++)
         {
-            if (boardCell[6] == 1) description += ". Elemental modifier plus one";
-            if (boardCell[6] == 0xff) description += ". Elemental modifier minus one";
+            var card = snapshot.Slice(i * CardStride, CardStride);
+            if ((card[4] & 1) == 0 || card[1] != 0) return null;
+            int area = card[12], x = card[13], y = card[14];
+            // The deal creates opponent slots 0..4 and player slots 5..9.
+            // A move changes the displayed row, never the object's slot.
+            bool playedByYou = i >= 5;
+            int color = card[8] & 1;
+            score += color;
+            if (area is 0 or 1)
+            {
+                if (y >= 5 || area != color || (area == 1) != playedByYou) return null;
+                var cards = playedByYou ? hand : opponent;
+                if (cards[y] != null) return null;
+                if (!playedByYou) opponentCount++;
+                bool faceUp = BitConverter.ToUInt16(card[0x16..]) == 0;
+                if (!playedByYou && (!open || !faceUp))
+                {
+                    // Do not decode or look up the identity of a hidden card.
+                    cards[y] = "face down";
+                    continue;
+                }
+                if (!faceUp || card[0] >= CardCount ||
+                    describe(card[0], null) is not string label) return null;
+                cards[y] = label;
+                continue;
+            }
+            if (area != 2 || x >= 3 || y >= 3 || board[y * 3 + x] != null) return null;
+            var cell = snapshot.Slice(CellOffset + y * 0x28 + x * 8, 8);
+            // Captures update the cell before the card finishes turning over.
+            // Cross-check the object index too. Both decks can have the same ID.
+            if ((cell[0] & 2) == 0 || cell[3] != i || cell[2] != card[0] || cell[4] != color ||
+                card[0] >= CardCount) return null;
+            string control = color == 1 ? "You control it" : "Your opponent controls it";
+            if (playedByYou != (color == 1))
+                control = (playedByYou ? "You played it. " : "Your opponent played it. ") + control;
+            if (describe(card[0], control) is not string detail) return null;
+            if ((rules & 0x80) != 0)
+            {
+                if (cell[6] == 1) detail += ". Elemental modifier plus one";
+                if (cell[6] == 0xff) detail += ". Elemental modifier minus one";
+            }
+            board[y * 3 + x] = detail;
         }
-        return true;
+
+        for (int i = 0; i < board.Length; i++)
+        {
+            bool occupied = (snapshot[CellOffset + i / 3 * 0x28 + i % 3 * 8] & 2) != 0;
+            if (occupied != (board[i] != null)) return null;
+        }
+
+        string selection;
+        if (zone == 3 && column < 3 && row < 3)
+        {
+            string location = CellName(column, row);
+            if (board[row * 3 + column] is string placed) selection = $"{location}. {placed}";
+            else
+            {
+                selection = $"{location}, empty";
+                if (ElementName(snapshot[CellOffset + row * 0x28 + column * 8 + 5]) is string name)
+                    selection += ", " + name;
+            }
+        }
+        else if (zone is 1 or 2 && row < 5)
+        {
+            string card = (zone == 2 ? hand : opponent)[row];
+            if (card == null) return null;
+            string title = zone == 2 ? "Your hand" : "Opponent's hand";
+            selection = $"{title}. Card {row + 1}. {card}";
+        }
+        else return null;
+
+        var context = new List<string> { $"Your turn. Score {score} to {10 - score}." };
+        if (!open) context.Add($"Opponent's hand. Face-down cards, {opponentCount}.");
+        else if (opponentCount > 0)
+        {
+            context.Add("Opponent's hand.");
+            for (int i = 0; i < opponent.Length; i++)
+                if (opponent[i] != null) context.Add($"Card {i + 1}. {opponent[i]}.");
+        }
+        if (Array.Exists(board, card => card != null))
+            context.Add("Cards on the board.");
+        for (int i = 0; i < board.Length; i++)
+            if (board[i] != null) context.Add($"{CellName(i % 3, i / 3)}. {board[i]}.");
+
+        return new MenuFocus(owner, column, row, selection, string.Join(" ", context));
     }
 
     private MenuFocus? ReadOutcome(MenuOwner owner)
@@ -291,7 +315,7 @@ internal sealed class TripleTriadSpeech
         return memory.Byte(SeenRareCards + rare / 8, out byte seen) && (seen & (1 << (int)(rare % 8))) != 0;
     }
 
-    internal bool TryDescribe(uint id, out string description)
+    internal bool TryDescribe(uint id, out string description, string control = null)
     {
         description = null;
         if (id >= CardCount || !memory.Word(CardNames, out ushort count) || count != CardCount ||
@@ -301,6 +325,7 @@ internal sealed class TripleTriadSpeech
         if (attributes[0] is < 1 or > 10 || attributes[1] is < 1 or > 10 ||
             attributes[2] is < 1 or > 10 || attributes[3] is < 1 or > 10) return false;
 
+        if (control != null) name += ". " + control;
         description = $"{name}. Top {Rank(attributes[0])}, right {Rank(attributes[3])}, " +
             $"bottom {Rank(attributes[1])}, left {Rank(attributes[2])}";
         if (ElementName(attributes[4]) is string element) description += ", " + element;
@@ -309,13 +334,10 @@ internal sealed class TripleTriadSpeech
 
     private static string Rank(byte value) => value == 10 ? "A" : value.ToString();
     private static string CellName(int column, int row) => $"Row {row + 1}, {Columns[column]}";
-    private static string OwnerName(BoardCard card) => card.Yours ? "Your" : "Opponent's";
     private static string ElementName(byte mask)
     {
         for (int i = 0; i < Elements.Length; i++)
             if ((mask & (1 << i)) != 0) return Elements[i];
         return null;
     }
-
-    private readonly record struct BoardCard(byte Id, bool Yours, bool ShowModifier);
 }

@@ -34,6 +34,10 @@ internal static class LanguageChecks
         {
             catalog.Select(i);
             string lang = SpeechCatalog.Codes[i];
+            check(new[]{"Your hand", "Opponent's hand", "Cards on the board", "Face-down cards",
+                "You played it", "Your opponent played it", "You control it", "Your opponent controls it"}
+                .All(label => !catalog.Translate(label + ".").Contains(label)),
+                lang + " distinguishes hands, placement and current control");
             check(new[]{"Regions","Gunblade timing tone","Forest, Coast","Beach, Coast",
                 "Press R1 or RB on the tone during Squall’s normal attack"}.All(label => catalog.Translate(label) != label),
                 lang + " gunblade timing and region phrases");

@@ -10,6 +10,9 @@ internal readonly record struct MenuOwner(uint Loop, uint Module, uint Update, u
 internal readonly record struct MenuFocus(MenuOwner Owner, int X, int Y, string Text, string Context = null)
 {
     internal string SeeDRank { get; init; }
+    // Descriptions belong to the selected row. A dialog or page heading
+    // is separate context and may need to precede the available choices.
+    internal bool SelectionHelp { get; init; }
 }
 internal readonly record struct MenuText(int X, int Y, int EndX, ushort Palette, string Text, bool Page = false);
 internal readonly record struct MenuCursor(int X, int Y);

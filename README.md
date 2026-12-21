@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.232 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.233 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.232/WhispersOfBalamb-v0.1.232-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.232) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.233/WhispersOfBalamb-v0.1.233-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.233) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -92,6 +92,12 @@ To use **auto-walk**, choose the forward exit in **Story** on each screen and pr
 Prism reads your SeeD rank when the main menu opens and when you highlight **Status**. The rank appears beside the clock and gil.
 
 After Selphie shows you her uniform, use **Story** to reach **Squall's room**, then select the **Bed**. Press Confirm and choose **Get changed**. Follow **Story** back to the common room, select **Selphie**, release LT or L2 and press Confirm to talk. Auto-walk stops at each area change.
+
+## Menu speech and Triple Triad
+
+In Magic, Junction and ability lists, Prism reads the selected entry and any quantity before the description. For example, you’ll hear “Blizzard, 7. Ice magic damage/one enemy.” Confirmation questions still come before the answer.
+
+In Triple Triad, listen for **Your hand**, **Opponent’s hand** and **Cards on the board**. On the board, Prism gives the position, card name and current control before the ranks. If a card changed sides, it tells you who played it. For example, “Row 2, middle. Geezard. You played it. Your opponent controls it.” Face-down cards stay hidden.
 
 ## Battle
 

@@ -9,6 +9,7 @@ namespace Ff8.Accessibility.Menus;
 
 internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader windows)
 {
+    internal const uint MagicUpdate = 0x004f02f0;
     internal const uint PartyJunctionUpdate = 0x004e8b50;
     internal const uint RefineUpdate = 0x004d7410;
     internal const uint GuardianForceUpdate = 0x004d2a00;
@@ -47,7 +48,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         0x004d5f10 when owner.State == 7 => ReadCharacterReport(owner, rows, cursors) ?? ReadPage(owner, rows, cursors, true),
         RefineUpdate => ReadRefine(owner, rows, cursors),
         0x004e77a0 => ReadHelpAndFocus(owner, rows, cursors, 38),
-        0x004f02f0 => ReadMagic(owner, rows, cursors),
+        MagicUpdate => ReadMagic(owner, rows, cursors),
         _ => null
     };
 
@@ -937,7 +938,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
 
         if (hand.X != 212 || hand.Y is < 154 or > 193 || (hand.Y - 154) % 13 != 0) return null;
         if (ReadHelpAndFocus(owner, rows, cursors, 38) is MenuFocus target)
-            return target with { Text = $"{name}. {target.Text}" };
+            return target with { Text = $"{target.Text}. {name}" };
 
         // A missing draw alone could also be an unfinished frame. The native slot must be empty.
         if (!memory.Byte(owner.Module + 0x62, out byte recipientId) || recipientId >= CharacterNames.Length ||
@@ -973,7 +974,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
     {
         if (FindFocus(owner, rows, cursors) is not MenuFocus selected) return null;
         string help = ReadLine(rows, helpY, 39, 350);
-        return help.Length > 0 && help != selected.Text ? selected with { Context = help } : selected;
+        return help.Length > 0 && help != selected.Text ? selected with { Context = help, SelectionHelp = true } : selected;
     }
 
     private static MenuFocus? ReadCharacterReport(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors)

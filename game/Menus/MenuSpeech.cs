@@ -470,16 +470,7 @@ internal sealed class MenuSpeech
             now >= retryAfter && hasFocus())
         {
             MenuFocus? prior = renderedMenu ? spokenMenu : spoken;
-            string heading = Heading(focus.Value.Owner);
-            if (focus.Value.Owner.Update == JunctionUpdate && focus.Value.Text == "Junction") heading = null;
-            if (prior is MenuFocus previous && heading == Heading(previous.Owner)) heading = null;
-            string message = heading == null ? focus.Value.Text : heading + ". " + focus.Value.Text;
-            if (AnnounceRank(focus.Value, prior))
-                message += ". SeeD rank " + focus.Value.SeeDRank;
-            if (focus.Value.Context is string prompt && prior?.Context != prompt)
-                message = focus.Value.Owner.Update is TripleTriadSpeech.UpdateRoutine or JunctionUpdate ||
-                    focus.Value.Owner.Update == ItemMenuUpdate && focus.Value.Owner.State is 0xe or 0x10
-                    ? message + ". " + prompt : prompt + " " + message;
+            string message = FocusMessage(focus.Value, prior);
             if (focus.Value.Owner is { Update: ItemMenuUpdate, State: 5 } &&
                 prior?.Owner is not { Update: ItemMenuUpdate, State: 5 })
                 message += ". Use Left and Right to change item pages.";
@@ -1260,6 +1251,32 @@ internal sealed class MenuSpeech
         }
         percent = fill == 0 ? 0 : fill == width ? 100 : Math.Clamp(5 * ((20 * fill + width / 2) / width), 5, 95);
         return true;
+    }
+
+    internal static string FocusMessage(MenuFocus focus, MenuFocus? prior)
+    {
+        string heading = Heading(focus.Owner);
+        if (focus.Owner.Update == JunctionUpdate && focus.Text == "Junction") heading = null;
+        if (prior is MenuFocus previous && heading == Heading(previous.Owner)) heading = null;
+        string message = heading == null ? focus.Text : heading + ". " + focus.Text;
+        if (AnnounceRank(focus, prior)) message += ". SeeD rank " + focus.SeeDRank;
+        if (string.IsNullOrWhiteSpace(focus.Context)) return message;
+
+        // Different spells can have exactly the same description. Repeat
+        // it there, but keep shared instructions (such as GF paging) quiet.
+        bool newSpell = focus.SelectionHelp && focus.Owner.Update == PartyMenuDetails.MagicUpdate &&
+            prior?.Text != focus.Text;
+        if (prior?.Context == focus.Context && !newSpell) return message;
+
+        // Use the source of the text, independent of language. Keep questions
+        // before responses and the hand/board summary after the focused card.
+        bool after = focus.SelectionHelp || focus.Owner.Update is TripleTriadSpeech.UpdateRoutine or
+            PartyMenuDetails.PartyJunctionUpdate or 0x004cba50 ||
+            focus.Owner.Update == JunctionUpdate && focus.Owner.State != 0x2c ||
+            focus.Owner.Update == ItemMenuUpdate && focus.Owner.State is 0xe or 0x10;
+        if (!after) return focus.Context + " " + message;
+        string separator = message.Length > 0 && ".!?…。！？".Contains(message[^1]) ? " " : ". ";
+        return message + separator + focus.Context;
     }
 
     private bool WasSpoken(MenuFocus focus, bool renderedMenu)
@@ -2850,7 +2867,7 @@ internal sealed class MenuSpeech
         PartyMenuDetails.RefineUpdate => "Refine",
         ConfigUpdate => "Config",
         CardAlbumUpdate => "Cards",
-        0x004f02f0 => "Magic",
+        PartyMenuDetails.MagicUpdate => "Magic",
         ItemMenuUpdate => "Items",
         _ => null
     };
