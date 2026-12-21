@@ -34,6 +34,9 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
     private PrismBackendStopDelegate stopNative;
     private PrismBackendFreeDelegate backendFreeNative;
     private PrismErrorStringDelegate errorStringNative;
+    private PrismCreateDelegate createNative;
+    private PrismBackendGetFeaturesDelegate getFeaturesNative;
+    private PrismBackendInitializeDelegate initializeNative;
 
     private PrismNativeSpeaker(Action<string> log)
     {
@@ -62,6 +65,23 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
     /// Whoever brings the DLL forward moves this and the struct together.
     /// </remarks>
     internal const byte SupportedPrismConfigVersion = 3;
+
+    // Backend ids from prism.h. They are the same in every Prism release from 0.17.3 on.
+    internal const ulong PrismBackendOrca = 0x10AA1FC05A17F96CUL;
+    internal const ulong PrismBackendSpeechDispatcher = 0xE3D6F895D949EBFEUL;
+    internal const ulong PrismBackendSpiel = 0x478B44F14AD3D89CUL;
+    private const ulong PrismBackendIsSupportedAtRuntime = 1UL << 0;
+
+    /// <summary>
+    /// The only Prism backends a Linux player can hear under Wine or Proton, in Prism's own
+    /// priority order. Each is a Wine bridge to a service on the Linux desktop.
+    /// </summary>
+    internal static readonly ulong[] LinuxBridgeOrder =
+    {
+        PrismBackendOrca,
+        PrismBackendSpeechDispatcher,
+        PrismBackendSpiel
+    };
 
     public bool Speak(string text, bool interrupt = true)
     {
@@ -200,7 +220,30 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
                 return;
             }
 
-            backend = createBestNative(context);
+            // Under Wine, create_best picks UIA or Wine's SAPI. Both accept text and report
+            // success, but no Linux screen reader hears them. Only Prism's Wine bridges reach the
+            // Linux desktop, so under Wine only those are asked for. Windows is unchanged.
+            var underWine = RunningUnderWine();
+            if (underWine)
+            {
+                BindLinuxBridgeExports();
+            }
+
+            backend = SelectBackend(
+                underWine,
+                () => createBestNative(context),
+                id => createNative(context, id),
+                backendPointer => getFeaturesNative(backendPointer),
+                backendPointer => initializeNative(backendPointer),
+                backendPointer => backendFreeNative(backendPointer));
+            if (underWine)
+            {
+                log(backend == IntPtr.Zero
+                    ? "Wine detected: no Prism Linux bridge (Orca, Speech Dispatcher, Spiel) is available."
+                    : "Wine detected: Prism speaks through its Linux bridge " +
+                      (PtrToStringUtf8(backendNameNative(backend)) ?? "<unknown>") + ".");
+            }
+
             if (backend == IntPtr.Zero)
             {
                 log("Prism did not find an available speech backend.");
@@ -240,6 +283,62 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
         stopNative = GetExport<PrismBackendStopDelegate>("prism_backend_stop");
         backendFreeNative = GetExport<PrismBackendFreeDelegate>("prism_backend_free");
         errorStringNative = GetExport<PrismErrorStringDelegate>("prism_error_string");
+    }
+
+    /// <summary>
+    /// Chooses the speech backend. On Windows this is Prism's own choice, exactly as before.
+    /// Under Wine it is the first Linux bridge that is supported at run time and opens; there
+    /// is deliberately no fallback to Prism's choice, which would settle on a mute backend.
+    /// </summary>
+    internal static IntPtr SelectBackend(
+        bool underWine,
+        Func<IntPtr> createBest,
+        Func<ulong, IntPtr> create,
+        Func<IntPtr, ulong> getFeatures,
+        Func<IntPtr, PrismError> initialize,
+        Action<IntPtr> free)
+    {
+        if (!underWine)
+        {
+            return createBest();
+        }
+
+        foreach (var id in LinuxBridgeOrder)
+        {
+            var candidate = create(id);
+            if (candidate == IntPtr.Zero)
+            {
+                continue;
+            }
+
+            // Unlike create_best, a backend created by id is not initialized yet.
+            if ((getFeatures(candidate) & PrismBackendIsSupportedAtRuntime) != 0)
+            {
+                var opened = initialize(candidate);
+                if (opened == PrismError.Ok || opened == PrismError.AlreadyInitialized)
+                {
+                    return candidate;
+                }
+            }
+
+            free(candidate);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Wine and Proton export wine_get_version from ntdll; Windows never does.</summary>
+    private static bool RunningUnderWine()
+    {
+        var ntdll = GetModuleHandle("ntdll.dll");
+        return ntdll != IntPtr.Zero && GetProcAddress(ntdll, "wine_get_version") != IntPtr.Zero;
+    }
+
+    private void BindLinuxBridgeExports()
+    {
+        createNative = GetExport<PrismCreateDelegate>("prism_registry_create");
+        getFeaturesNative = GetExport<PrismBackendGetFeaturesDelegate>("prism_backend_get_features");
+        initializeNative = GetExport<PrismBackendInitializeDelegate>("prism_backend_initialize");
     }
 
     private T GetExport<T>(string name) where T : class
@@ -321,6 +420,9 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr GetModuleHandle(string moduleName);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
     private static extern IntPtr GetProcAddress(IntPtr module, string procedureName);
 
@@ -339,6 +441,15 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr PrismCreateBestDelegate(IntPtr context);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr PrismCreateDelegate(IntPtr context, ulong backendId);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate ulong PrismBackendGetFeaturesDelegate(IntPtr backend);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate PrismError PrismBackendInitializeDelegate(IntPtr backend);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr PrismBackendNameDelegate(IntPtr backend);
@@ -361,7 +472,9 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
 
 internal enum PrismError
 {
-    Ok = 0
+    Ok = 0,
+    // PRISM_ERROR_ALREADY_INITIALIZED, the same value from Prism 0.17.3 through 0.18.3.
+    AlreadyInitialized = 15
 }
 
 /// <summary>

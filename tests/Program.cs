@@ -15,4 +15,5 @@ WorldChecks.Run(Check);
 LanguageChecks.Run(Check);
 BattlePartyChecks.Run(Check);
 ChaseChecks.Run(Check);
+PrismSelectionChecks.Run(Check);
 Console.WriteLine($"{count} checks passed.");
