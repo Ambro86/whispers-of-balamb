@@ -144,6 +144,7 @@ internal sealed class MenuSpeech
     internal string VisibleEnemy { get; private set; }
     private readonly PartyMenuDetails partyDetails;
     private readonly BattleActionSpeech battleAction;
+    private readonly GunbladeCue gunblade = new();
     private readonly BattlePartySpeech battleParty;
     private MenuOwner? partyFrame;
     private readonly UfoFlyoverSpeech ufoFlyover;
@@ -228,7 +229,7 @@ internal sealed class MenuSpeech
     private string spokenScanIntroduction;
     private long scanRetryAfter;
 
-    internal bool NeedsFastPolling => accessibility?.Available == true || battleAction.NeedsFastPolling || rubyDuelFastPolling || flyingDuelFastPolling ||
+    internal bool NeedsFastPolling => accessibility?.Available == true || gunblade.Pending || battleAction.NeedsFastPolling || rubyDuelFastPolling || flyingDuelFastPolling ||
         tradeFastPolling || readingRagnarokCaptions;
 
     internal MenuSpeech(GuestMemory memory, MenuCapture capture, LauncherSpeech speech, Action<bool> triggerCue = null,
@@ -291,6 +292,12 @@ internal sealed class MenuSpeech
             () => TryReadLoop(out uint currentFlyoverLoop) && currentFlyoverLoop == BattleLoop, hasFocus);
         norgOrbs.Update(!pcMenu && loop == BattleLoop, now,
             () => TryReadLoop(out uint liveNorgLoop) && liveNorgLoop == BattleLoop, hasFocus);
+        if (triggerCue != null && loop == BattleLoop && !pcMenu && accessibility?.GunbladeEnabled == true)
+        {
+            if (gunblade.Read(memory) && hasFocus() && TryReadLoop(out uint stillInBattle) && stillInBattle == BattleLoop)
+                triggerCue(true);
+        }
+        else gunblade.Reset();
         if (battleAction.Update(!pcMenu && loop == BattleLoop, now,
             () => TryReadLoop(out uint liveBattleLoop) && liveBattleLoop == BattleLoop, hasFocus))
         {

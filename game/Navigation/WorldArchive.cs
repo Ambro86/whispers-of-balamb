@@ -6,7 +6,7 @@ namespace Ff8.Accessibility.Navigation;
 
 // The native streamer discards sectors behind the party. Resolve only static
 // collision in sectors it has evicted. All bytes stay in this game session.
-internal sealed class WorldArchive
+internal sealed partial class WorldArchive
 {
     internal const int SectorSize = 0x9000;
     private const int MeshLength = 835 * SectorSize;
@@ -94,6 +94,8 @@ internal sealed class WorldArchive
         ((int)Math.Round(point.Y / 256) + Height * 3 / 2) % Height * Width +
         (((int)Math.Round(point.X / 256) + Width / 2) & (Width - 1));
 
+    private bool skipEntrances;
+
     private void Raster(int column, int row, ReadOnlySpan<byte> block, byte mask, ushort[] coverage)
     {
         int faces = block[0], vertices = block[1];
@@ -103,7 +105,9 @@ internal sealed class WorldArchive
         for (int i = 0; i < faces; i++)
         {
             int face = 4 + i * 16;
-            if ((block[face + 15] & mask) == 0) continue;
+            if (skipEntrances && (block[face + 14] & 8) != 0) continue;
+            // Mask zero indexes only the Ragnarok landing surfaces.
+            if (mask == 0 ? (block[face + 14] & 0x80) == 0 : (block[face + 15] & mask) == 0) continue;
             for (int v = 0; v < 3; v++)
             {
                 int index = block[face + v];
@@ -125,7 +129,12 @@ internal sealed class WorldArchive
                 int a = (xs[1] - xs[0]) * (64 * y - ys[0]) - (ys[1] - ys[0]) * (64 * x - xs[0]);
                 int b = (xs[2] - xs[1]) * (64 * y - ys[1]) - (ys[2] - ys[1]) * (64 * x - xs[1]);
                 int c = (xs[0] - xs[2]) * (64 * y - ys[2]) - (ys[0] - ys[2]) * (64 * x - xs[2]);
-                if (a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0) coverage[at] |= sample;
+                if (a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0)
+                {
+                    coverage[at] |= sample;
+                    if (sample == 1 && (block[face + 14] & 8) == 0)
+                        kinds[at] = WorldRegions.Kind(block[face + 13]);
+                }
             }
         }
     }
@@ -138,16 +147,18 @@ internal sealed class WorldArchive
     // Build one tree for the party's grid position, shared by all destinations.
     // The raster is optimistic. WorldTerrain still checks every leg and height.
     internal bool TryPath(FieldPoint origin, FieldPoint finish, byte mask, byte flags,
-        out System.Collections.Generic.List<FieldPoint> path)
+        out System.Collections.Generic.List<FieldPoint> path, bool avoidEntrances = false)
     {
         path = null;
-        if (regions == null || movement != mask || state != flags)
+        if (regions == null || movement != mask || state != flags || skipEntrances != avoidEntrances)
         {
+            skipEntrances = avoidEntrances;
             movement = mask;
             state = flags;
             source = -1;
             visited = 0;
             Array.Clear(rejected);
+            Array.Clear(kinds);
             regions = new int[Width * Height];
             var coverage = new ushort[regions.Length];
             for (int n = 0; n < 768; n++)
@@ -160,6 +171,7 @@ internal sealed class WorldArchive
                     Raster(n % 32 * 4 + b % 4, n / 32 * 4 + b / 4, sector[at..], mask, coverage);
                 }
             }
+            if (mask == 0) return false;
             // Each 256-unit cell stores a 4-by-4 mask at the native route
             // sample spacing. Reject shortcuts across a narrow river or cliff.
             for (int at = 0; at < regions.Length; at++)

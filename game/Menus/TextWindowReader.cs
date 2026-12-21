@@ -518,8 +518,14 @@ internal sealed class TextWindowReader
     // language's AREAMES bank. Names may include compressed place-name tokens.
     internal string CurrentArea(bool world)
     {
-        if (!memory.Word(0x01cfdc5c, out ushort id) || id == 0 || world && id >= 65 ||
-            !memory.Dword(0x01d2bb48, out uint bank) || bank is < 0x400000 or > 0x7ffe0000 ||
+        if (!memory.Word(0x01cfdc5c, out ushort id) || id == 0 || world && id >= 65) return null;
+        string name = AreaName(id);
+        return memory.Word(0x01cfdc5c, out ushort check) && check == id ? name : null;
+    }
+
+    internal string AreaName(ushort id)
+    {
+        if (id == 0 || !memory.Dword(0x01d2bb48, out uint bank) || bank is < 0x400000 or > 0x7ffe0000 ||
             !memory.Word(bank, out ushort count) || count > 512 || id >= count ||
             !memory.Word(bank + 2 + 2u * id, out ushort offset) || offset < 2 * (count + 1)) return null;
         var text = new byte[80];
@@ -532,7 +538,7 @@ internal sealed class TextWindowReader
             {
                 string label = value.ToString().Trim();
                 return label.Length > 0 && label.Trim('?').Length > 0 &&
-                    memory.Word(0x01cfdc5c, out ushort check) && check == id ? label : null;
+                    memory.Dword(0x01d2bb48, out uint current) && current == bank ? label : null;
             }
             if (code >= 0x20) value.Append(MenuFrameReader.DecodeCell(code - 0x20));
             else if (code is 0x0e or 0x0f && ++at < text.Length &&

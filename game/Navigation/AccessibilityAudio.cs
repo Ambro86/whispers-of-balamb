@@ -21,6 +21,7 @@ internal sealed record AudioPreferences
     public bool Movies { get; init; } = true;
     public bool Rooms { get; init; } = true;
     public bool Battles { get; init; } = true;
+    public bool GunbladeCue { get; init; } = true;
 
     internal double Level(CueKind kind) => kind switch
     {

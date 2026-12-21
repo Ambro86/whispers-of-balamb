@@ -19,6 +19,7 @@ internal static class NavigationSpeech
     {
         string action = (frame.Id, frame.StoryProgress, target.Label) switch
         {
+            (-2, _, _) when target.Id >= 10000 => "Stopping on arrival.",
             (243, 145, _) when target.Destination == 241 && frame.DormitoryCostume is 0 or 1 =>
                 "Change into your SeeD uniform at the bed.",
             (330, 81, "Scout behind the cars") => "Check the upper right of Central Square.",

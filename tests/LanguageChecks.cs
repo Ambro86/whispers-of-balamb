@@ -34,6 +34,9 @@ internal static class LanguageChecks
         {
             catalog.Select(i);
             string lang = SpeechCatalog.Codes[i];
+            check(new[]{"Regions","Gunblade timing tone","Forest, Coast","Beach, Coast",
+                "Press R1 or RB on the tone during Squall’s normal attack"}.All(label => catalog.Translate(label) != label),
+                lang + " gunblade timing and region phrases");
             check(new[]{"SeeD rank", "Change into your SeeD uniform at the bed",
                 "Press Confirm and choose Get changed"}.All(key => catalog.Translate(key) != key),
                 lang + " graduation and rank prompts");

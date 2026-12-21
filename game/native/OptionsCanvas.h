@@ -5,7 +5,7 @@
 #include <cstring>
 
 namespace {
-constexpr int PageWidth = 1440, PageHeight = 968, RowCount = 14;
+constexpr int PageWidth = 1440, PageHeight = 968, RowCount = 15;
 struct Page {
     char lines[4096];
     int selected;
@@ -81,18 +81,18 @@ public:
             *value++ = 0;
             char* next = strchr(value, '\n');
             if (next) *next++ = 0;
-            int y = 183 + i * 55;
+            int y = 183 + i * 51;
             bool selected = i == page.selected;
             if (selected) {
-                fill(48,y,1344,55,RGB(245,223,218));
-                for (int n=0; n<51; ++n)
+                fill(48,y,1344,51,RGB(245,223,218));
+                for (int n=0; n<47; ++n)
                     fill(50,y+2+n,1340,1,RGB(170-n,56-n/2,40-n/3));
-            } else fill(48,y+54,1344,1,RGB(67,66,69));
-            text(line,82,y,970,54,32);
-            text(value,970,y,1310,54,32,true,selected ? RGB(255,255,255) : RGB(224,224,225));
-            if (selected && (i < 10 || i == 12)) {
-                text("<",995,y,1040,54,32);
-                text(">",1340,y,1380,54,32);
+            } else fill(48,y+50,1344,1,RGB(67,66,69));
+            text(line,82,y,970,50,32);
+            text(value,970,y,1310,50,32,true,selected ? RGB(255,255,255) : RGB(224,224,225));
+            if (selected && (i < 10 || i == 12 || i == 13)) {
+                text("<",995,y,1040,50,32);
+                text(">",1340,y,1380,50,32);
             }
             if (!next) break;
             line = next;

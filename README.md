@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.231 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.232 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.231/WhispersOfBalamb-v0.1.231-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.231) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.232/WhispersOfBalamb-v0.1.232-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.232) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -52,6 +52,10 @@ While holding **L2** or **LT**, browse with the D-pad and move manually with the
 
 From **All targets**, press **Home** or hold **LT / L2** and tap **D-pad Left** once for **Story**. Browse current story interactions and the next reachable exit toward them. Select again after crossing an exit. All categories include reachable destinations across the current room, even when the camera has scrolled past them. The Exits sound plays as you approach a crossing and once when you arrive. Prism also reads the area name when it is available. Change its volume in **Game Options > Accessibility**. Story may be empty when no route is confirmed.
 
+On the **world map**, choose **Regions** to find a type of terrain in a named area. From **All targets**, press **Home** twice or hold **LT / L2** and tap **D-pad Left** twice. Use **Page Up / Page Down** or the held trigger and **D-pad Up / Down** to browse the nearest reachable pairs first. You might hear “Forest, Balamb – Alcauld Plains” or “Beach, Balamb – Rinaul Coast.”
+
+Use **Delete** or **LT + A / L2 + Cross** for the beacon. On foot, **Shift + Delete** or **LT + X / L2 + Square** starts auto-walk. Guidance ends when you enter the selected terrain in that area. If you're already there, it announces arrival immediately. Vehicles use manual steering. A different travel mode can change which regions you can reach.
+
 On the **world map**, browse reachable destinations in all directions. Fixed entrances can stay in the list beyond the loaded terrain. The mod reads the world mesh from your installed game and checks the current story and travel mode. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. Nearby sounds stay local. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
 
 In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
@@ -90,6 +94,10 @@ Prism reads your SeeD rank when the main menu opens and when you highlight **Sta
 After Selphie shows you her uniform, use **Story** to reach **Squall's room**, then select the **Bed**. Press Confirm and choose **Get changed**. Follow **Story** back to the common room, select **Selphie**, release LT or L2 and press Confirm to talk. Auto-walk stops at each area change.
 
 ## Battle
+
+When Squall uses a normal attack, press **R1** on PlayStation or **RB** on Xbox as soon as you hear the short high tone. You still time the press yourself. Try it at normal battle speed first. Audio delay and faster play can make timing harder.
+
+**Game Options > Accessibility > Gunblade timing tone** starts on. Use Left to turn it off and Right to turn it on. **Notifications** controls the volume. The cue is silent with automatic trigger enabled. Renzokuken keeps its separate cues.
 
 Choosing a target reads the enemy name even with the optional target list closed. A number distinguishes targets in a group. In Status, open the Limit Break page and move the cursor to read a setting, finisher or learned move. Zell’s commands use action names such as Cancel and Confirm. A plus sign means to press the two controls together.
 

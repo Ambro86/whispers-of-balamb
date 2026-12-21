@@ -23,8 +23,22 @@ internal sealed class GameNavigation
     private readonly DolletChase chase = new();
     private readonly NavigationKeys keyboard = new(KeyIsDown);
     private readonly HashSet<NavigationAction> loggedKeys = new();
-    private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story" };
+    private static readonly string[] Groups = { "All targets", "Exits", "People", "Objects", "Story", "Regions" };
     private const int StoryGroup = 4;
+    internal const int RegionGroup = 5;
+    private FieldTarget region;
+    private uint regionMode;
+
+    // Preserve Home / LT + Left from All for Story, in fields and on the map.
+    internal static int NextGroup(int current, bool previous, bool world)
+    {
+        if (world)
+        {
+            if (current == 3 && !previous || current == StoryGroup && previous) return RegionGroup;
+            if (current == RegionGroup) return previous ? 3 : StoryGroup;
+        }
+        return (current + StoryGroup + 1 + (previous ? -1 : 1)) % (StoryGroup + 1);
+    }
 
     private readonly LauncherSpeech speech;
     private readonly FieldCueAudio audio;
@@ -209,6 +223,7 @@ internal sealed class GameNavigation
         keyboard.Reset();
         int from = field;
         field = id;
+        if (id != -2 && group == RegionGroup) group = 0;
         announcedDrive = false;
         driveStart = null;
         lastTurn = null;
@@ -378,6 +393,8 @@ internal sealed class GameNavigation
     private FieldTarget SelectedTarget(FieldSnapshot frame)
     {
         if (selected < 0) return null;
+        if (group == RegionGroup)
+            return region?.Id == selected && frame.Terrain?.RegionMode == regionMode ? region : null;
         if (group == StoryGroup)
             return selectedStory == frame.StoryProgress
                 ? StoryNavigation.Targets(frame, selected).Find(t => t.Id == selected && t.Script == selectedScript)
@@ -388,6 +405,8 @@ internal sealed class GameNavigation
 
     private void Select(FieldSnapshot frame, FieldTarget target)
     {
+        region = group == RegionGroup ? target : null;
+        if (region != null) regionMode = frame.Terrain.RegionMode;
         selected = target.Id;
         selectedStory = frame.StoryProgress;
         selectedScript = target.Script;
@@ -477,7 +496,7 @@ internal sealed class GameNavigation
         }
         if (action is NavigationAction.PreviousCategory or NavigationAction.NextCategory)
         {
-            group = (group + Groups.Length + (action == NavigationAction.PreviousCategory ? -1 : 1)) % Groups.Length;
+            group = NextGroup(group, action == NavigationAction.PreviousCategory, frame.Terrain != null);
             selected = -1;
             guiding = false;
             routeBlocked = false;
@@ -496,7 +515,7 @@ internal sealed class GameNavigation
         }
 
         if (selected >= 0 && (action == NavigationAction.Guide || group == StoryGroup && action == NavigationAction.Toggle)
-            && (group == StoryGroup ? SelectedTarget(frame) == null : !frame.Targets.Exists(t => t.Id == selected)))
+            && (group is StoryGroup or RegionGroup ? SelectedTarget(frame) == null : !frame.Targets.Exists(t => t.Id == selected)))
         {
             if (group != StoryGroup && guiding && frame.ContinuedBeacon?.Id == selected)
             {
@@ -507,8 +526,29 @@ internal sealed class GameNavigation
             Speak("Target unavailable.");
             return;
         }
-        var visible = Browse(frame, group);
-        if (visible.Count == 0)
+        int direction = action is NavigationAction.Guide or NavigationAction.Toggle ? 0 :
+            action == NavigationAction.PreviousTarget ? -1 : 1;
+        FieldTarget choice = null;
+        if (group == RegionGroup)
+        {
+            choice = frame.Terrain?.ForRegions().RegionTarget(frame.Player.Position, selected, direction);
+            if (choice == null && selected >= 0 && direction == 0)
+            {
+                ResetSelection();
+                Speak("Target unavailable.");
+                return;
+            }
+        }
+        else
+        {
+            var visible = Browse(frame, group);
+            if (visible.Count > 0)
+            {
+                int current = visible.FindIndex(target => target.Id == selected);
+                choice = visible[current < 0 ? 0 : (current + direction + visible.Count) % visible.Count];
+            }
+        }
+        if (choice == null)
         {
             guiding = false;
             selected = -1;
@@ -524,10 +564,9 @@ internal sealed class GameNavigation
             return;
         }
 
-        int current = visible.FindIndex(target => target.Id == selected);
-        if (action is NavigationAction.Guide or NavigationAction.Toggle)
+        if (direction == 0)
         {
-            FieldTarget target = visible[Math.Max(0, current)];
+            FieldTarget target = choice;
             Select(frame, target);
             if (target.CanConfirm)
             {
@@ -542,14 +581,12 @@ internal sealed class GameNavigation
             return;
         }
 
-        int direction = action == NavigationAction.PreviousTarget ? -1 : 1;
-        int next = current < 0 ? 0 : (current + direction + visible.Count) % visible.Count;
         if (controller) guiding = false;
-        Select(frame, visible[next]);
+        Select(frame, choice);
         routeBlocked = false;
         beaconDue = 0;
         audio.Stop(BeaconVoice);
-        Speak(frame.SpokenLabel(visible[next]) + ".");
+        Speak(frame.SpokenLabel(choice) + ".");
     }
 
     private void UpdateProximity(FieldSnapshot frame, long now)
@@ -647,6 +684,12 @@ internal sealed class GameNavigation
             return;
         }
 
+        if (group == RegionGroup && frame.Terrain.InRegion(frame.Player.Position, selected))
+        {
+            Arrive(frame, target);
+            return;
+        }
+
         // Native interaction can succeed before the last waypoint, including
         // across counters or while collision keeps us outside the marker.
         if (target.CanConfirm)
@@ -667,7 +710,7 @@ internal sealed class GameNavigation
         }
         var route = frame.Terrain == null
             ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
-            : frame.Terrain.FindRoute(frame.Player.Position, target);
+            : (group == RegionGroup ? frame.Terrain.ForRegions() : frame.Terrain).FindRoute(frame.Player.Position, target);
         if (route == null)
         {
             EndWalk();

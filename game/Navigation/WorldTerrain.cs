@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ff8.Accessibility.Navigation;
 
-internal sealed class WorldTerrain
+internal sealed partial class WorldTerrain
 {
     private const uint ResidentSectors = 0x02040340;
     private const uint TerrainBuffer = 0x00C75D04;
@@ -130,6 +130,7 @@ internal sealed class WorldTerrain
         {
             FieldPoint point = FieldPoint.Between(start, end, sample / (double)samples);
             if (!TrySurface(new FieldPoint(point.X, point.Y, previous), out FieldPoint next, out Face nextFace) ||
+                regionRoute && nextFace.Entrance && !previousFace.Entrance ||
                 !previousFace.Forest && !nextFace.Forest && Math.Abs(next.Z - previous) >= LandStepLimit) return false;
             previous = next.Z;
             previousFace = nextFace;
@@ -182,7 +183,7 @@ internal sealed class WorldTerrain
         {
             for (int attempt = 0; attempt < 48; attempt++)
             {
-                if (!archive.TryPath(origin, finish, Mask, events, out var steps)) break;
+                if (!archive.TryPath(origin, finish, Mask, events, out var steps, regionRoute)) break;
                 if (steps == null) return null;
                 var leg = new List<FieldPoint> { origin };
                 FieldPoint at = origin;
@@ -338,7 +339,7 @@ internal sealed class WorldTerrain
             if ((data[at + flagOffset] & passableMask) == 0 || data[at] >= vertices ||
                 data[at + 1] >= vertices || data[at + 2] >= vertices) continue;
             ground.Add(new Face(points[data[at]], points[data[at + 1]], points[data[at + 2]],
-                (data[at + 14] & 8) != 0, data[at + 13] < 6, (data[at + 15] & 0x82) == 0x82));
+                (data[at + 14] & 8) != 0, data[at + 13] < 6, (data[at + 15] & 0x82) == 0x82, data[at + 13]));
         }
         return ground;
     }
@@ -346,7 +347,7 @@ internal sealed class WorldTerrain
     private static double Wrap(double value, int span) => (value % span + span) % span;
 
     private readonly record struct Face(FieldPoint A, FieldPoint B, FieldPoint C, bool Entrance, bool Forest,
-        bool CanDisembark)
+        bool CanDisembark, byte GroundId)
     {
         internal bool TryHeight(FieldPoint point, out double height)
         {

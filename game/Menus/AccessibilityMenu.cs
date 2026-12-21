@@ -7,12 +7,12 @@ namespace Ff8.Accessibility.Menus;
 // Only Game Options' focused Accessibility button can issue an Open action.
 internal sealed class AccessibilityMenu
 {
-    private enum Row { Beacon, Notifications, People, Objects, Exits, Descriptions, Narration, Movies, Rooms, Battles, ResetRooms, ResetBattles, Language, Back }
+    private enum Row { Beacon, Notifications, People, Objects, Exits, Descriptions, Narration, Movies, Rooms, Battles, ResetRooms, ResetBattles, Gunblade, Language, Back }
     private static readonly string[] Names =
     {
         "Beacon volume", "Notifications volume", "NPC volume", "Object volume", "Nearby exit volume",
         "Audio descriptions", "Description volume", "Movie descriptions", "Room descriptions", "Battle descriptions",
-        "Reset room descriptions", "Reset battle descriptions", "Speech language", "Back to Game Options"
+        "Reset room descriptions", "Reset battle descriptions", "Gunblade timing tone", "Speech language", "Back to Game Options"
     };
     private readonly AccessibilityAudio audio;
     private readonly LauncherSpeech speech;
@@ -22,6 +22,7 @@ internal sealed class AccessibilityMenu
     private long armedUntil, retry;
     private string pending;
 
+    internal bool GunbladeEnabled => audio.Values.GunbladeCue && audio.Values.Notifications > 0;
     internal bool Available => host.HasValue;
     internal bool Open { get; private set; }
 
@@ -141,6 +142,7 @@ internal sealed class AccessibilityMenu
             Row.Movies => p with { Movies = up },
             Row.Rooms => p with { Rooms = up },
             Row.Battles => p with { Battles = up },
+            Row.Gunblade => p with { GunbladeCue = up },
             Row.Language => p with { SpeechLanguage = (p.SpeechLanguage + (up ? 1 : -1) +
                 SpeechCatalog.Codes.Length) % SpeechCatalog.Codes.Length },
             _ => p
@@ -168,6 +170,7 @@ internal sealed class AccessibilityMenu
             Row.ResetRooms or Row.ResetBattles when row == which && armedUntil != 0 => "Confirm again",
             Row.ResetRooms => audio.Count(DescriptionKind.Room) + " heard",
             Row.ResetBattles => audio.Count(DescriptionKind.Battle) + " heard",
+            Row.Gunblade => Toggle(p.GunbladeCue),
             Row.Language => SpeechCatalog.Names[p.SpeechLanguage],
             _ => "Confirm"
         };
@@ -178,7 +181,8 @@ internal sealed class AccessibilityMenu
         string note = row switch
         {
             Row.ResetRooms or Row.ResetBattles => ". Confirm to reset",
-            Row.People or Row.Objects or Row.Exits when audio.Values.Notifications == 0 => ". Notifications are muted",
+            Row.People or Row.Objects or Row.Exits or Row.Gunblade when audio.Values.Notifications == 0 => ". Notifications are muted",
+            Row.Gunblade => ". Press R1 or RB on the tone during Squall’s normal attack.",
             Row.Rooms or Row.Battles or Row.Movies or Row.Narration when !audio.Values.Descriptions => ". Audio descriptions are off",
             Row.Rooms or Row.Battles or Row.Movies when audio.Values.Narration == 0 => ". Description volume is muted",
             _ => ""
