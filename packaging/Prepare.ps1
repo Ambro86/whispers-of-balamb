@@ -72,6 +72,15 @@ foreach ($entry in $inventory.PSObject.Properties) {
     if ($old -eq $entry.Value -or ($old -and $prior[$key] -eq $old)) { continue }
     # A development installation can predate manager receipts. Only allow
     # exact previous build hashes at their original destinations.
+    $beta233 = @{
+        'Ff8.Launcher.Accessibility.dll' = '4D30E58E6B50A4EBE37C42EDEAAE21470E1F13DAC97D226689D56D420D8197FD'
+        'Reloaded-II\Loader\X86\Ff8.FieldHost.dll' = 'F47CAF6492872FE8AD8C05FFCFDF63E532C2F53D5F988A04AC8176D858241541'
+        'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = '6FE489D2F831C3020F7950333BA7E0108FA41E4DF15EDAC0107AF0F3DF779D3B'
+        'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = '60D7B4F0E47923426384351D06885358056BFDF6DA7CB7CB936C461FB8CF66DD'
+        'WhispersOfBalamb\README.md' = '074C8828EFE9E8C8CE57811CBFA848837F29BAB5D373C35DF52658116F992C58'
+        'WhispersOfBalamb\notices\README.md' = '582F9D775E155DFA5AA86E17377FE1387779272B9DF5FC5EECE7F220CE1B739D'
+    }
+    if ($old -and $beta233[$key] -eq $old) { continue }
     $beta232 = @{
         'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = 'F2BDF8D9D8087877D755CC7831DED91A51D3CB8A8E62238DBA5839908931D150'
         'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = '826722D063A239612A9BDF619B0A4ADC38756A8F163115E9AE5421E532D9926A'

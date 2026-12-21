@@ -1,6 +1,6 @@
 # Whispers of Balamb on Linux (Steam with Proton)
 
-Whispers of Balamb is a Windows mod. Linux players install it from the Accessibility Mod Manager for Linux, version 2.0.20 or newer, which runs Windows mods through Steam's Proton. Each release has a separate **Proton package** (`…-beta-proton.zip`, the release's `linuxPackage` in the catalog). The manager picks it on Linux; Windows players keep the Windows ZIP and the Amethyst package, which are unchanged. This page explains what the Proton package does, what you need and what has been tested.
+Whispers of Balamb is a Windows mod. Linux players install it from the Accessibility Mod Manager for Linux, version 2.0.20 or newer, which runs Windows mods through Steam's Proton. Each release has a separate **Proton package** (`…-beta-proton.zip`, the release's `linuxPackage` in the catalog). The manager selects it automatically on Linux. Windows players can choose the Windows ZIP or install through Amethyst. This page explains what the Proton package does, what you need and what has been tested.
 
 ## Why there is a separate Proton package
 
@@ -22,7 +22,7 @@ Speech goes through [Prism](https://github.com/ethindp/prism). Final Fantasy VII
 - Prism's Linux bridges (Orca, Speech Dispatcher, Spiel) exist only for 64-bit Windows programs. Prism publishes no 32-bit Windows builds at all; mod authors build x86 themselves.
 - The one route a 32-bit Prism has to a Linux screen reader is NVDA's controller interface. [Linda](https://github.com/getlinda/linda), a port of NVDA to Linux, serves that interface inside the game's Wine prefix.
 - Prism 0.18 cannot use it under Wine: its NVDA check calls `RpcMgmtInqIfIds`, which Wine only stubs, so NVDA is never found ([Prism issue #200](https://github.com/ethindp/prism/issues/200)). Prism 1.0.0-rc1 fixed this ("Probe NVDA controller interfaces when the server cannot list them").
-- Prism 1.0 is still a pre-release and has not been tested with this mod on Windows. So the Windows packages keep Prism 0.18.0, and only the Proton package carries Prism 1.0. Both use the same mod build. Once Prism 1.0 is final and tested on Windows, one Prism can serve both again.
+- The Proton package uses Prism 1.0.0-rc1. Windows packages keep Prism 0.18.0. Both use the same mod build.
 
 The mod's own code detects Wine (`ntdll` exports `wine_get_version`). On Windows it lets Prism choose exactly as before. Under Wine it asks only for backends a Linux player can hear: NVDA first, then Prism's Orca, Speech Dispatcher and Spiel bridges. It never falls back to Prism's own choice there, which would be UIA or Wine's SAPI: they accept text and nobody hears it. The logs (`FF8LauncherAccess/launcher.log`, `Reloaded-II/Mods/ff8.accessibility.field/field-navigation.log`) say `Wine detected: Prism speaks through NVDA.` when this works.
 
@@ -57,7 +57,11 @@ Uninstall from the manager. It removes the mod's files and only its own launch t
 
 If you used the earlier hand installation or `install-linux.py` from a test build, remove that first (restore the original `FFVIII_LAUNCHER.exe` and delete the mod files), so the manager does not find files it does not own.
 
-## Tested
+## Verification for 0.1.234
+
+This beta uses an x86 MSVC build of Prism 1.0.0-rc1 on Proton. On Windows, both Prism builds initialized with NVDA and the Proton starter applied the launcher patch in memory. The result matched the Windows launcher byte for byte. A live Steam and Linda session on Linux with this release is still unverified.
+
+## Contributor tests before release
 
 | Date | What | Result |
 |---|---|---|
@@ -68,7 +72,7 @@ If you used the earlier hand installation or `install-linux.py` from a test buil
 | 2026-12-21 | This package with manager 2.0.20's install code and real Proton 11.0, in a throwaway prefix with a stand-in `FFVIII.exe` | the manager downloaded and installed the x86 .NET Desktop Runtime 9.0.23; `dinput8.dll` found it and the field mod started. With that .NET folder moved away it did not start (`Path not found`). Uninstalling restored the launch option and the game folder |
 | 2026-12-21 | `tests` (.NET 10 on Linux) and `packaging/linux/test_proton_packaging.py` | 329 checks and 11 tests pass |
 
-Not tested: a full start through real Steam and Proton with the manager (the launcher window, the game and speech after a manager install); real Windows; a Prism 1.0 x86 or `dinput8.dll` built with MSVC (the tests used clang-cl builds); Orca or Speech Dispatcher (no 32-bit bridge exists); the Steam Deck; Flatpak Steam.
+The contributor’s table does not cover a full start through real Steam and Proton with the manager (the launcher window, the game and speech after a manager install); real Windows; a Prism 1.0 x86 or `dinput8.dll` built with MSVC (the tests used clang-cl builds); Orca or Speech Dispatcher (no 32-bit bridge exists); the Steam Deck; Flatpak Steam.
 
 ## Known limits
 
