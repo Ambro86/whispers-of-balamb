@@ -54,3 +54,27 @@ amm-author package validate --zip "$out\archives\WhispersOfBalamb-v0.1.233-beta-
 ```
 
 Test both packages on isolated installations before distributing. Check launcher rollback, conflicting proxies and unsupported versions. Keep the complete working game, installation receipts, personal settings, saves, media sources, model files and voice reference out of the repository and release assets.
+
+## Linux (Proton) package
+
+The Windows ZIP and the Amethyst package keep Prism 0.18.0. The Proton package, which the Accessibility Mod Manager installs on Linux, is made from the finished Amethyst ZIP with a 32-bit Prism 1.0 that you build and the Proton launcher starter. [Linux support](LINUX.md) explains each part. The Amethyst ZIP is only read, not changed.
+
+```powershell
+dotnet build launcher\Proton -c Release -p:DebugType=none
+python packaging\linux\make-proton-package.py "$out\archives\WhispersOfBalamb-v0.1.231-beta-amm.zip" C:\build\prism-x86\bin\Release\prism.dll C:\build\prism-src launcher\Proton\bin\Release\net48
+python packaging\linux\test_proton_packaging.py
+```
+
+The tool writes `…-beta-proton.zip` with its own manifest (`targetPlatform` `proton`, `protonLaunch` with `replaceExecutable`, `Ff8.Launcher.Proton.exe` and `dinput8=n,b`). It leaves out `Prepare.ps1` and `Build\`, swaps both copies of `prism.dll`, replaces Prism's notices with those of the given source checkout, names the x86 .NET 9 Desktop Runtime for the manager to install, and adds the starter and Mono.Cecil, a Reloaded II profile with `AppLocation` `FFVIII.exe` and `LINUX.md`. It refuses an Amethyst ZIP whose assemblies predate Linux support, a Prism DLL that is not x86, lacks one of the functions the mod binds or is the Windows packages' Prism. It prints the Prism hash and the package's SHA-256.
+
+Publish the package with the release and add it to the catalog release as `linuxPackage` with `targetPlatform` `proton`, its URL and SHA-256. The game entry's `exeName` must be `FFVIII_LAUNCHER.exe` (as in `packaging/game.json`), because that is what Steam starts and what the manager's launch wrapper looks for. To move to a newer runtime patch, update the version and the installer's SHA-512 in `make-proton-package.py` from Microsoft's `release-metadata/9.0/releases.json`.
+
+Prism publishes no 32-bit Windows builds. Build Prism 1.0 (currently [v1.0.0-rc1](https://github.com/ethindp/prism/tree/v1.0.0-rc1)) for Win32 with Visual Studio from an unmodified checkout:
+
+```powershell
+git clone --branch v1.0.0-rc1 https://github.com/ethindp/prism.git C:\build\prism-src
+cmake -S C:\build\prism-src -B C:\build\prism-x86 -G "Visual Studio 17 2022" -A Win32 -DBUILD_SHARED_LIBS=ON -DPRISM_ENABLE_TESTS=OFF -DPRISM_ENABLE_DEMOS=OFF -DPRISM_ENABLE_SHIMS=OFF -DPRISM_ENABLE_GDK_SPEECH_BACKEND=OFF
+cmake --build C:\build\prism-x86 --config Release
+```
+
+The mod binds only `prism.dll`; the shims (Tolk and other compatibility DLLs) are not needed. The Linux tests on 2026-12-21 used a Prism 1.0.0-rc1 x86 built with clang-cl from the same tag and these options plus `-DPRISM_ENABLE_LEGACY_BACKENDS=ON` and `-DPRISM_ENABLE_ONECORE_BACKEND=OFF` (clang has no 32-bit C++ coroutines). An MSVC build has not been tested yet. Check the result is PE32 x86 and that its CRT is linked statically (Prism's default as a top-level project), so no Visual C++ runtime has to be shipped.
