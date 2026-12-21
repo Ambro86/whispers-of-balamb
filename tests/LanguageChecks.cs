@@ -34,6 +34,9 @@ internal static class LanguageChecks
         {
             catalog.Select(i);
             string lang = SpeechCatalog.Codes[i];
+            check(new[]{"SeeD rank", "Change into your SeeD uniform at the bed",
+                "Press Confirm and choose Get changed"}.All(key => catalog.Translate(key) != key),
+                lang + " graduation and rank prompts");
             check(new[] { "Walk down", "Jumping right", "Run left", "Landed right", "Run right",
                     "Jumping left", "Landed left", "Keep right", "You", "upper left", "Limit Break",
                     "No entries", "Cancel", "Confirm" }.All(key => !string.IsNullOrWhiteSpace(catalog.Translate(key)) &&

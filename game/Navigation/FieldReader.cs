@@ -56,6 +56,7 @@ internal sealed class FieldSnapshot
     internal List<FieldObstacle> Obstacles;
     internal List<FieldTarget> Targets;
     internal int StoryProgress = -1;
+    internal int DormitoryCostume = -1;
     internal FieldCamera Camera;
     internal FieldTarget ContinuedBeacon;
     internal WorldTerrain Terrain;
@@ -365,6 +366,17 @@ internal sealed partial class FieldReader
             AddExits(field, count, player, locks, reachable, obstacles, targets, stage);
         AddScriptedTargets(field, count, player.Position, view, locks, reachable, targets);
         AddScriptedLines(field, count, player, locks, reachable, obstacles, targets, stage);
+        // bgryo1_5 script 53 changes Squall's outfit and reloads the same
+        // field without advancing story 145. In bgryo1_7 script 63 the
+        // corridor only sends Squall back until he is in his SeeD uniform.
+        int costume = -1;
+        if (stage == 145 && field is 241 or 242 or 243 &&
+            memory.Byte(0x01cfec88, out byte outfit) && outfit <= 2)
+        {
+            costume = outfit;
+            if (field == 243 && costume != 2)
+                targets.RemoveAll(t => t.Kind == CueKind.Exit && t.Script == 56);
+        }
         ReadInteraction(playerIndex, count, actorAddress, targets);
         bool bellInReach = field == BellTower && ReadBellInReach(actorAddress, count, player.Position, view, targets);
         int chicobosInView = CountVisibleChicobos(field, count, view);
@@ -385,6 +397,7 @@ internal sealed partial class FieldReader
         {
             Id = field,
             Camera = view,
+            DormitoryCostume = costume,
             StoryProgress = haveProgress && memory.Word(StoryProgress, out ushort current) && current == progress
                 ? progress : -1,
             Name = Encoding.ASCII.GetString(inf, 0, end < 0 ? 9 : end),

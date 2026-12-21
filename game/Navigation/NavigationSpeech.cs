@@ -19,6 +19,8 @@ internal static class NavigationSpeech
     {
         string action = (frame.Id, frame.StoryProgress, target.Label) switch
         {
+            (243, 145, _) when target.Destination == 241 && frame.DormitoryCostume is 0 or 1 =>
+                "Change into your SeeD uniform at the bed.",
             (330, 81, "Scout behind the cars") => "Check the upper right of Central Square.",
             (175, 36, "Parking lot") => "Meet your squad at the car.",
             (120, 40, "Pier") => "Head for the vessel.",
@@ -38,6 +40,10 @@ internal static class NavigationSpeech
     internal static string Arrival(FieldSnapshot frame, FieldTarget target)
     {
         string text = "Reached " + frame.SpokenLabel(target) + ".";
+        // The bed uses a KEYON field line instead of an actor talk radius.
+        if (frame.Id == 241 && frame.StoryProgress == 145 && frame.DormitoryCostume is 0 or 1 &&
+            target.Label == "Bed" && target.Kind == CueKind.Object)
+            return text + " Press Confirm and choose Get changed.";
         if (!target.CanConfirm || target.Kind == CueKind.Exit || target.Label == "Save point" ||
             (frame.Id == 330 && target.Script == 48) ||
             target.Label.Contains("Confirm", System.StringComparison.OrdinalIgnoreCase)) return text;

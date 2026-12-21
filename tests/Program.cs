@@ -6,6 +6,7 @@ void Check(bool passed, string description)
     Console.WriteLine("PASS " + description);
     count++;
 }
+RankChecks.Run(Check);
 AutoWalkChecks.Run(Check);
 StoryChecks.Run(Check);
 WorldChecks.Run(Check);

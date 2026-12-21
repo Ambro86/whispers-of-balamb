@@ -193,6 +193,36 @@ int main() {
         raw.reset();
         CHECK(!raw.mirror(scene,459));
     }
+    for (int scene : {field,world}) {
+        for (Buttons button : {a,Buttons(0x4000),b}) {
+            Pad p=ready(scene);
+            auto check=[&](T now,bool talk,bool cancel) {
+                std::uint8_t keys[256];
+                for(auto& k:keys) k=0x81;
+                removeMappedActions(keys,scene,p.reservedForMirror(scene,now));
+                CHECK(keys[0x2d]==(talk ? 1 : 0x81));
+                CHECK(keys[0x1e]==(talk ? 1 : 0x81));
+                CHECK(keys[0x11]==(cancel ? 1 : 0x81));
+                CHECK(keys[0x20]==0x81 && keys[0xc8]==0x81);
+            };
+            check(2,false,false);
+            p.filter(0,0,255,0,true,5);
+            check(6,true,true);
+            CHECK(!p.filter(0,button,255,0,true,9));
+            check(10,true,true);
+            CHECK(!p.filter(0,button,0,0,true,11));
+            check(12,button!=b,button==b);
+            p.filter(0,0,0,0,true,15);
+            check(16,false,false);
+            CHECK(p.filter(0,button,0,0,true,18)==button);
+        }
+    }
+    for(int scene : {0,battleScene}) {
+        std::uint8_t keys[256];
+        for(auto& k:keys) k=0x81;
+        removeMappedActions(keys,scene,0x7000);
+        CHECK(keys[0x2d]==0x81 && keys[0x1e]==0x81 && keys[0x11]==0x81);
+    }
     for (unsigned hat=1;hat<=15;++hat) {
         for (unsigned stick : {0,1,2,4,8,9}) {
             std::uint8_t keys[256];

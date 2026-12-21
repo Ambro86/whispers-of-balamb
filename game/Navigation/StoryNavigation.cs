@@ -38,6 +38,24 @@ internal static class StoryNavigation
             return result;
         }
 
+        if (story == 145 && field is 241 or 242 or 243)
+        {
+            // The normal route to the hall loops back to the common room
+            // here. Only offer the next active step of the uniform scene.
+            bool dressed = frame.DormitoryCostume == 2;
+            if (frame.DormitoryCostume < 0) return result;
+            FieldTarget step = field switch
+            {
+                241 when !dressed => frame.Targets.Find(t => t.Kind == CueKind.Object && t.Label == "Bed"),
+                241 or 242 => frame.Targets.Find(t => t.Kind == CueKind.Exit && t.Destination == 243),
+                243 when !dressed => frame.Targets.Find(t => t.Kind == CueKind.Exit && t.Destination == 241),
+                _ => frame.Targets.Find(t => t.Kind == CueKind.Person && t.Script == 30 && t.Label == "Selphie")
+                    ?? frame.Targets.Find(t => t.Kind == CueKind.Exit && t.Script == 56)
+            };
+            if (step != null) result.Add(step);
+            return result;
+        }
+
         int room = Goal(field, story);
         if (room > 0 && room != field && (lastGoal != room || distances == null))
         {

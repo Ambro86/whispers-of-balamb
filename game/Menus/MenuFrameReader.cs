@@ -7,7 +7,10 @@ using System.Text;
 namespace Ff8.Accessibility.Menus;
 
 internal readonly record struct MenuOwner(uint Loop, uint Module, uint Update, uint State);
-internal readonly record struct MenuFocus(MenuOwner Owner, int X, int Y, string Text, string Context = null);
+internal readonly record struct MenuFocus(MenuOwner Owner, int X, int Y, string Text, string Context = null)
+{
+    internal string SeeDRank { get; init; }
+}
 internal readonly record struct MenuText(int X, int Y, int EndX, ushort Palette, string Text, bool Page = false);
 internal readonly record struct MenuCursor(int X, int Y);
 

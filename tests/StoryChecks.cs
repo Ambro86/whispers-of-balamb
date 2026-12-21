@@ -16,6 +16,33 @@ internal static class StoryChecks
             Player = new MeshLocation(new FieldPoint(0, 0, 100), 0)
         };
         FieldTarget Door(int id, int dest, int x = 0) => Target(id, "Exit", CueKind.Exit, destination: dest, x: x);
+        var toRoom = Door(301,241);
+        var common = Door(300,243);
+        var partyDoor = Target(500,"Dormitory exit",CueKind.Exit,56);
+        var friend = Target(101,"Selphie",CueKind.Person,30);
+        var commonRoom = Scene(243,145,Door(300,242),friend,toRoom,partyDoor);
+        check(!StoryNavigation.Targets(commonRoom).Any(),"Unknown outfit never guesses the party route");
+        commonRoom.DormitoryCostume = 1;
+        check(StoryNavigation.Targets(commonRoom).Single() == toRoom &&
+            NavigationSpeech.Start(commonRoom,toRoom).Contains("SeeD uniform"),"Before the party go to Squall's room");
+        var change = Target(400,"Bed",CueKind.Object);
+        var partyBedroom = Scene(241,145,common,change);
+        partyBedroom.DormitoryCostume = 1;
+        check(StoryNavigation.Targets(partyBedroom).Single() == change &&
+            NavigationSpeech.Arrival(partyBedroom,change).Contains("choose Get changed"),"Use the bed instead of looping back");
+        partyBedroom.Targets.Remove(change);
+        check(!StoryNavigation.Targets(partyBedroom).Any(),"Inactive bed and unrelated exit stay out of Story");
+        partyBedroom.DormitoryCostume = 2;
+        partyBedroom.Targets.Add(change);
+        check(StoryNavigation.Targets(partyBedroom).Single() == common &&
+            !NavigationSpeech.Arrival(partyBedroom,change).Contains("Get changed"),"Return to Selphie in the same story stage");
+        partyBedroom.Id = 242;
+        partyBedroom.DormitoryCostume = 1;
+        check(StoryNavigation.Targets(partyBedroom).Single() == common,"Leave the other bedroom through the common room");
+        commonRoom.DormitoryCostume = 2;
+        check(StoryNavigation.Targets(commonRoom).Single() == friend,"Talk to the active Selphie in uniform");
+        commonRoom.Targets.Remove(friend);
+        check(StoryNavigation.Targets(commonRoom).Single() == partyDoor,"Only the active party exit substitutes for Selphie");
         var scout = Target(501, "Scout behind the cars", CueKind.Exit, 69);
         scout.StoryOnly = true;
         var captain = Target(102, "Seifer", CueKind.Person, 29);

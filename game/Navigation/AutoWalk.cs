@@ -15,6 +15,8 @@ internal sealed class AutoWalk
     private double bestDistance = double.PositiveInfinity;
     private FieldPoint crossingStart;
     private double crossingLimit;
+    private FieldPoint? lastStep;
+    private long stillSince;
     private long? obstruction;
     internal bool ApproachingStreetPause { get; private set; }
 
@@ -31,19 +33,27 @@ internal sealed class AutoWalk
 
     // A clear line to the waypoint can become blocked when rounded to the
     // nearest D-pad direction. Check the actual next couple of field steps.
-    private static int FieldDirection(FieldSnapshot frame, int targetId, FieldPoint toward, double gap)
+    private static int FieldDirection(FieldSnapshot frame, int targetId, FieldPoint toward, double gap, int retry)
     {
         double azimuth = frame.Azimuth(toward);
         int sector = (int)Math.Round(azimuth / 45, MidpointRounding.AwayFromZero);
         int direct = Compass[sector & 7];
-        if (frame.Mesh == null || gap < 36 || Clear(sector)) return direct;
         int side = azimuth < 45 * sector ? -1 : 1;
+        // At the dormitory handoff an actor can occupy the approach even
+        // when the triangle under it is open. Only try a forward diagonal
+        // onto verified floor. Never use the retry to cross a second gate.
+        if (retry != 0 && gap >= 72 && frame.Mesh != null)
+        {
+            int step = sector + side * retry;
+            if (Clear(step, true)) return Compass[step & 7];
+        }
+        if (frame.Mesh == null || gap < 36 || Clear(sector)) return direct;
         if (Clear(sector + side)) return Compass[(sector + side) & 7];
         if (Clear(sector - side)) return Compass[(sector - side) & 7];
         // The native resolver can still slide along narrow edges.
         return direct;
 
-        bool Clear(int step)
+        bool Clear(int step, bool recovering = false)
         {
             var start = frame.Player.Position;
             double angle = frame.FieldYaw * Math.PI / 128 - step * Math.PI / 4;
@@ -52,6 +62,14 @@ internal sealed class AutoWalk
                 start.Y - Math.Cos(angle) * length, start.Z);
             if (!frame.Mesh.TryLocate(next, frame.Locks, frame.Reachable, out var floor, 96) ||
                 !frame.Mesh.Traversable(frame.Player, floor, frame.Locks)) return false;
+            if (recovering)
+            {
+                if (next.PlanarDistance(floor.Position) > 2 ||
+                    floor.Position.PlanarDistance(toward) >= gap) return false;
+                foreach (var gate in frame.Targets)
+                    if (gate.Kind == CueKind.Exit && gate.Id != targetId &&
+                        floor.Position.PlanarDistance(gate.Location.Position) < 96) return false;
+            }
             foreach (var body in frame.Obstacles)
             {
                 if (body.Id == targetId) continue;
@@ -132,7 +150,18 @@ internal sealed class AutoWalk
         while (leg + 1 < route.Count && player.PlanarDistance(route[leg]) < 36) leg++;
         var toward = route[leg];
         double gap = player.PlanarDistance(toward);
-        int direction = gap > 1 ? FieldDirection(frame, target.Id, toward, gap) : lastDirection;
+        int retry = 0;
+        if (frame.Id is 241 or 242 or 243 && frame.StoryProgress == 145)
+        {
+            if (!lastStep.HasValue || player.PlanarDistance(lastStep.Value) > 12)
+            {
+                lastStep = player;
+                stillSince = now;
+            }
+            // Retain the original stall deadline even if both attempts fail.
+            retry = (now - stillSince) switch { >= 450 and < 800 => 1, >= 950 and < 1300 => -1, _ => 0 };
+        }
+        int direction = gap > 1 ? FieldDirection(frame, target.Id, toward, gap, retry) : lastDirection;
         if (target.Kind == CueKind.Exit && leg == route.Count - 1 && gap < 56)
         {
             // The last visible floor point can be several steps before the

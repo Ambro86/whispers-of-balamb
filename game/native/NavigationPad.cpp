@@ -104,8 +104,13 @@ void __fastcall walking(void* self,void*,BYTE* keys) {
         int scene=pad.controlScene(now);
         bool waiting=false;
         unsigned taken=pad.captured(scene,now) | sony.captured(scene,now);
-        if ((taken&15) && canBrowse(scene))
+        // A mapped face button may reach this reader before its HID report.
+        // Reserve it for the live chord, then only until physical release.
+        unsigned reserved=pad.reservedForMirror(scene,now) | sony.mirror(scene,now);
+        if (((taken&15) || (reserved&0x7000)) && canBrowse(scene)) {
             removeMappedDirections(keys,taken,now-stickAt<100 ? stickDirections : 0);
+            removeMappedActions(keys,scene,reserved);
+        }
         if (walk.active()) {
             scene=pad.available(now);
             bool playable=canWalk(scene,waiting);

@@ -468,6 +468,7 @@ internal sealed class GameNavigation
                 return;
             }
             walking = new AutoWalk();
+            LogDormitoryWalk(frame, target, "start");
             guiding = true;
             routeBlocked = false;
             steerDue = beaconDue = 0;
@@ -610,6 +611,15 @@ internal sealed class GameNavigation
         Speak(NavigationSpeech.Arrival(frame, target));
     }
 
+    private void LogDormitoryWalk(FieldSnapshot frame, FieldTarget target, string state)
+    {
+        if (frame.Id is not (241 or 242 or 243) || frame.StoryProgress != 145) return;
+        var p = frame.Player;
+        log($"Dormitory walk {state}. Field {frame.Id}, target {target.Id}, " +
+            $"triangle {p.Triangle}, position {p.Position.X:F0},{p.Position.Y:F0}, " +
+            $"yaw {frame.FieldYaw}, obstacles {frame.Obstacles?.Count}.");
+    }
+
     private bool Drive(int fieldId, int input, long now)
     {
         int result = input == 0 ? 0 : pad.Drive(fieldId, input);
@@ -711,6 +721,7 @@ internal sealed class GameNavigation
         if (walking != null)
         {
             int input = walking.Step(frame, target, route, distance, now);
+            if (input == 0) LogDormitoryWalk(frame, target, "stalled");
             if (!Drive(frame.Id, input, now) || now < beaconDue) return;
         }
         if (route.Count == 0) return;

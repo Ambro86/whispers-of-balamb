@@ -72,6 +72,13 @@ foreach ($entry in $inventory.PSObject.Properties) {
     if ($old -eq $entry.Value -or ($old -and $prior[$key] -eq $old)) { continue }
     # A development installation can predate manager receipts. Only allow
     # exact previous build hashes at their original destinations.
+    $beta230 = @{
+        'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = '4098359F5EC45CCD061C771D27D627EE9CE3DD382768810BE2AAF8FEAF26E2C2'
+        'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = '18DA8790B5242E82FD3D60A58D2AE73411ADC858D0A6FDFA87A46C611A39CA15'
+        'Reloaded-II\Mods\ff8.accessibility.field\ff8-access-options.dll' = 'BBB945FBDB34BE51EE4BE4A316F85C827F44DA3688E47FE6CEDC715C569088FA'
+        'WhispersOfBalamb\README.md' = '747248C66FC18BC18F0C01034D2C0B1A50EB67652740B6A03543A41801624BAD'
+    }
+    if ($old -and $beta230[$key] -eq $old) { continue }
     $beta229 = @{
         'Reloaded-II\Mods\ff8.accessibility.field\Ff8.Accessibility.Reloaded.dll' = '711623D473A90B5824DE2C210A8CC801DE21A21B2F67DD0B5FD65E05A7BB8178'
         'Reloaded-II\Mods\ff8.accessibility.field\ModConfig.json' = 'D610B100AB6E2F68D278BC2B800111A6EAAEAD6DBE55107B433E5CCD23788959'

@@ -467,6 +467,8 @@ internal sealed class MenuSpeech
             if (focus.Value.Owner.Update == JunctionUpdate && focus.Value.Text == "Junction") heading = null;
             if (prior is MenuFocus previous && heading == Heading(previous.Owner)) heading = null;
             string message = heading == null ? focus.Value.Text : heading + ". " + focus.Value.Text;
+            if (AnnounceRank(focus.Value, prior))
+                message += ". SeeD rank " + focus.Value.SeeDRank;
             if (focus.Value.Context is string prompt && prior?.Context != prompt)
                 message = focus.Value.Owner.Update is TripleTriadSpeech.UpdateRoutine or JunctionUpdate ||
                     focus.Value.Owner.Update == ItemMenuUpdate && focus.Value.Owner.State is 0xe or 0x10
@@ -1269,7 +1271,7 @@ internal sealed class MenuSpeech
         return focus.Owner.Loop == previous.Owner.Loop && focus.Owner.Module == previous.Owner.Module &&
             focus.Owner.Update == previous.Owner.Update &&
             (focus.Owner.Update != BattleUi || focus.Owner.State == previous.Owner.State) && focus.Text == previous.Text &&
-            focus.Context == previous.Context;
+            focus.Context == previous.Context && focus.SeeDRank == previous.SeeDRank;
     }
 
     private bool TryReadLoop(out uint loop)
@@ -2315,12 +2317,41 @@ internal sealed class MenuSpeech
         return null;
     }
 
+    // The main party panel draws the rank between the clock and gil.
+    // The A at rank 31 is an icon, so only accept it with the same native
+    // display checks as the renderer and a complete, matching panel.
+    internal static string PanelRank(MenuOwner owner, List<MenuText> rows, byte enabled, byte team, short points)
+    {
+        if (owner.Update != PartyMenuUpdate || owner.State is 1 or 2 or 0x13 ||
+            enabled == 0 || (team & 1) != 0 ||
+            !rows.Any(r => r.X == 329 && r.Y == 183 && r.Text == ":") ||
+            !rows.Any(r => r.X == 281 && r.Y == 205 && r.Text.Length > 0 && r.Text.All(char.IsAsciiDigit)))
+            return null;
+        int rank = Math.Clamp((int)points, 100, 3100) / 100;
+        string number = null;
+        foreach (var row in rows)
+        {
+            if (row.X != 329 || row.Y != 194) continue;
+            if (number != null || row.Palette != 0x39d2) return null;
+            number = row.Text;
+        }
+        if (rank == 31) return number == null ? "A" : null;
+        return rank.ToString(System.Globalization.CultureInfo.InvariantCulture) == number ? number : null;
+    }
+
+    internal static bool AnnounceRank(MenuFocus focus, MenuFocus? prior) =>
+        focus.SeeDRank != null && (prior?.SeeDRank != focus.SeeDRank ||
+            focus is { X: 277, Y: 48 } && prior is not { X: 277, Y: 48 });
+
     private MenuFocus? ReadFocus(uint loop)
     {
         if (!capture.TryRead(frame)) return null;
         MenuOwner owner = MenuFrameReader.GetOwner(frame);
         if (owner.Loop != loop || IsListTransition(owner) || !MatchesLiveOwner(owner)) return null;
 
+        // The cursor and rank precede the help line during the opening
+        // fade. Wait for live input so that help cannot interrupt the rank.
+        if (owner is { Update: PartyMenuUpdate, State: 1 or 2 }) return null;
         if (owner is { Update: ItemMenuUpdate, State: 0x35 or 0x38 or 0x3e })
         {
             // Solomon Ring dialogue uses a separate text window over the Items menu.
@@ -2370,7 +2401,11 @@ internal sealed class MenuSpeech
             if (selected.Context != null && !(owner.Update == ItemMenuUpdate && owner.State == 5)) detail = "";
             string label = selected.Text + (disabled ? ", unavailable" : "");
             if (detail.Length > 0) label += ". " + detail;
-            focus = selected with { Text = label };
+            string rank = null;
+            if (owner.Update == PartyMenuUpdate && memory.Byte(0x01d2ba96, out byte enabled) &&
+                memory.Byte(0x01cfe97a, out byte team) && memory.Word(0x01cfe9c8, out ushort points))
+                rank = PanelRank(owner, text, enabled, team, unchecked((short)points));
+            focus = selected with { Text = label, SeeDRank = rank };
         }
         if (owner.Update is not (SaveLoadUpdate or NameInputUpdate or ConfigUpdate or PartyMenuDetails.PartyJunctionUpdate) &&
             focus == null && cursors.Count == 0 &&

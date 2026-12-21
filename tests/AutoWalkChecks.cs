@@ -63,6 +63,20 @@ internal static class AutoWalkChecks
         scene.Obstacles = new() { new FieldObstacle(103,new FieldPoint(93,398,36),48) };
         scene.Player = new MeshLocation(new FieldPoint(39,317,36),0);
         scene.FieldYaw = 128;
+        var stalled = new FieldSnapshot { Id=243, StoryProgress=145, Mesh=scene.Mesh, Player=scene.Player,
+            FieldYaw=128, Locks=scene.Locks, Reachable=scene.Reachable, Obstacles=new(), Targets=new() };
+        var forwardLeg = new[]{new FieldPoint(39,1700,36)};
+        var retry = new AutoWalk();
+        check(retry.Step(stalled,item,forwardLeg,1383,0)==1 &&
+            retry.Step(stalled,item,forwardLeg,1383,500)==9 &&
+            retry.Step(stalled,item,forwardLeg,1383,1000)==5 &&
+            retry.Step(stalled,item,forwardLeg,1383,2010)==0,
+            "Stationary dormitory walks try verified diagonals without extending the stop deadline");
+        stalled.Obstacles.Add(new FieldObstacle(133,new FieldPoint(145,365,36),48));
+        retry = new AutoWalk();
+        retry.Step(stalled,item,forwardLeg,1383,0);
+        check(retry.Step(stalled,item,forwardLeg,1383,500)==1,
+            "A retry may not walk into a second actor");
         var save = new FieldPoint(-367,2160,36);
         check(new AutoWalk().Step(scene,item,new[]{save},1887,0)==5,"Steer diagonally to clear Spade");
         scene.Player = new MeshLocation(new FieldPoint(17,308,36),0);

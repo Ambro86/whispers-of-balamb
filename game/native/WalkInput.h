@@ -9,6 +9,17 @@ inline void removeMappedDirections(std::uint8_t* keys,unsigned captured,unsigned
     for (int i=0;i<4;++i)
         if ((captured & ~stick) & (1u<<i)) keys[arrows[i]] &= 0x7f;
 }
+// The mapped device can present a second copy even when XInput was
+// already filtered. Cross and Square can both map to the talk action.
+// Keep the up/down transition bits and unrelated controls untouched.
+inline void removeMappedActions(std::uint8_t* keys,int scene,unsigned reserved) {
+    if (scene!=-2 && scene<74) return;
+    if (reserved & (0x1000 | 0x4000)) {
+        keys[0x2d] &= 0x7f; // confirm
+        keys[0x1e] &= 0x7f; // challenge
+    }
+    if (reserved & 0x2000) keys[0x11] &= 0x7f; // cancel / walk
+}
 // One short-lived direction request, never a queued series of moves. A stop
 // from the game thread stays latched until acknowledged by the worker.
 // Additional gait request for the downhill escape only. The native field

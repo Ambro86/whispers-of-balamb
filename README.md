@@ -1,8 +1,8 @@
 # Whispers of Balamb
 
-Version 0.1.230 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.231 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.230/WhispersOfBalamb-v0.1.230-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.230) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.231/WhispersOfBalamb-v0.1.231-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.231) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
@@ -67,7 +67,7 @@ In Dollet, choose **Save point** in **Objects** to walk up the stairs to it. For
 - **Home and End** change categories. **Page Up and Page Down** change targets. With Num Lock on, **numpad 7 and 1** change categories and **numpad 9 and 3** change targets.
 - **Delete** toggles a directional beacon. With the beacon alone you control movement.
 - **Shift + Delete** starts or stops auto-walk to a selection on foot. Move manually at any time to take over.
-- On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again.
+- On a controller, hold **LT or L2**. D-pad Left and Right change category. Up and Down browse targets. **A or Cross** starts the beacon, **X or Square** starts auto-walk, and **B or Circle** stops guidance. Release the trigger before browsing again or pressing Confirm to talk.
 - When the selected person or object is ready for Confirm, guidance stops and Prism says “Press Confirm to talk” or “Press Confirm.” Press the game's usual Confirm button yourself. If a person has moved away, start guidance again.
 - Auto-walk stops after crossing a selected automatic exit. It follows turns and stairs, tries to pass people and can wait up to three seconds for the route to clear. If it stops, reposition and try again. Battles, cutscenes, opening a menu and switching windows interrupt walking.
 
@@ -82,6 +82,12 @@ During the escape, Prism gives the forward direction and your position on the sc
 On the bridge, run right through the first jump. Turn left at the first landing, then turn right when the machine jumps back. Rising notes signal a jump and falling notes signal a landing. The countdown keeps running.
 
 To use **auto-walk**, choose the forward exit in **Story** on each screen and press **Shift + Delete** or **LT + X** (**L2 + Square**). On the steep path, Squall walks downhill automatically. On the bridge, select **Central Square**. Auto-walk turns left at the first landing and heads right when the machine jumps back. Start before the first jump. You can move manually to take over at any time. Auto-walk stops after each crossing and when battle starts. You handle the fight and the escape command.
+
+### After the SeeD exam
+
+Prism reads your SeeD rank when the main menu opens and when you highlight **Status**. The rank appears beside the clock and gil.
+
+After Selphie shows you her uniform, use **Story** to reach **Squall's room**, then select the **Bed**. Press Confirm and choose **Get changed**. Follow **Story** back to the common room, select **Selphie**, release LT or L2 and press Confirm to talk. Auto-walk stops at each area change.
 
 ## Battle
 
