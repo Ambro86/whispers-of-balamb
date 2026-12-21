@@ -6,6 +6,7 @@ using Reloaded.Mod.Interfaces.Internal;
 using Reloaded.Mod.Loader.IO.Config;
 using Reloaded.Mod.Loader.Mods.Structs;
 using Reloaded.Mod.Loader.Utilities;
+using Ff8.Shared;
 
 namespace Ff8.FieldHost;
 
@@ -33,8 +34,8 @@ public static class Entry
                 throw new InvalidOperationException("The host is outside its game-local Reloaded directory.");
 
             using JsonDocument app = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "Apps", AppId, "AppConfig.json")));
-            if (!string.Equals(app.RootElement.GetProperty("AppLocation").GetString(), executable,
-                    StringComparison.OrdinalIgnoreCase))
+            if (!ProfileLocation.NamesRunningGame(app.RootElement.GetProperty("AppLocation").GetString()!,
+                    executable, AppId, SameFile.Check))
                 throw new InvalidOperationException("The Reloaded application profile is for a different game copy.");
             if (!app.RootElement.GetProperty("EnabledMods").EnumerateArray()
                     .Any(value => string.Equals(value.GetString(), ModId, StringComparison.Ordinal)))
