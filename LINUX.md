@@ -1,69 +1,81 @@
 # Whispers of Balamb on Linux (Steam with Proton)
 
-Whispers of Balamb is a Windows mod. Under Steam's Proton it runs with a separate **Linux ZIP** (`…-beta-linux.zip`) and the `install-linux.py` script in it. This page explains what that package does, what you need and what has been tested.
+Whispers of Balamb is a Windows mod. Linux players install it from the Accessibility Mod Manager for Linux, version 2.0.17 or newer, which runs Windows mods through Steam's Proton. Each release has a separate **Proton package** (`…-beta-proton.zip`, the release's `linuxPackage` in the catalog). The manager picks it on Linux; Windows players keep the Windows ZIP and the Amethyst package, which are unchanged. This page explains what the Proton package does, what you need and what has been tested.
 
-## Why there is a separate Linux ZIP
+## Why there is a separate Proton package
+
+The manager on Linux installs a Proton package by copying files, checking their hashes and adding one launch text to the game's Steam launch options. It runs no setup scripts there. Four things in the Windows packages need something else under Proton, and the Proton package handles each of them itself, so the manager needs no change for this game:
+
+| Windows packages | Proton package |
+|---|---|
+| `Prepare.ps1` patches your own `FFVIII_LAUNCHER.exe` and the patched copy replaces it. | `Ff8.Launcher.Proton.exe` is started in the launcher's place. It checks the stock launcher's hash, applies the same patch in memory, checks the result is byte for byte the Windows setup's launcher, and runs it. `FFVIII_LAUNCHER.exe` on disk is never changed, and no game file is shipped. |
+| The game needs the Windows x86 .NET 9 runtime installed on the PC. | Microsoft's x86 .NET 9 runtime is in `Reloaded-II\Runtime\x86`, where `dinput8.dll` looks first. Nothing is installed in the Wine prefix. |
+| The Reloaded II profile names the absolute path of your `FFVIII.exe`. | The profile says `FFVIII.exe`, meaning the game beside the `Reloaded-II` folder. The manager only copies files, and Proton runs the game from drive `S:` while other tools name it through `Z:`; the field host now compares absolute paths as files, so both work. |
+| Prism 0.18.0 (x86). | Prism 1.0 (x86), see below. |
+
+Steam starts `FFVIII_LAUNCHER.exe`, not `FFVIII.exe`. The manager's launch wrapper only acts when the game's catalog executable appears in Steam's command, so the catalog names `FFVIII_LAUNCHER.exe` (`packaging/game.json`). The wrapper replaces it with `Ff8.Launcher.Proton.exe`, passes the launcher's path, and adds the Wine setting `dinput8=n,b`, which makes Wine load the mod's `dinput8.dll` (the Reloaded II bootstrap) instead of its own. The launcher starts `FFVIII.exe` as usual, and the game inherits that setting.
+
+## Why the Proton package carries Prism 1.0
 
 Speech goes through [Prism](https://github.com/ethindp/prism). Final Fantasy VIII Remastered is a 32-bit game, so the mod uses a 32-bit (x86) `prism.dll`.
 
 - Prism's Linux bridges (Orca, Speech Dispatcher, Spiel) exist only for 64-bit Windows programs. Prism publishes no 32-bit Windows builds at all; mod authors build x86 themselves.
 - The one route a 32-bit Prism has to a Linux screen reader is NVDA's controller interface. [Linda](https://github.com/getlinda/linda), a port of NVDA to Linux, serves that interface inside the game's Wine prefix.
 - Prism 0.18 cannot use it under Wine: its NVDA check calls `RpcMgmtInqIfIds`, which Wine only stubs, so NVDA is never found ([Prism issue #200](https://github.com/ethindp/prism/issues/200)). Prism 1.0.0-rc1 fixed this ("Probe NVDA controller interfaces when the server cannot list them").
-- Prism 1.0 is still a pre-release and has not been tested with this mod on Windows. So the Windows ZIP keeps Prism 0.18.0, and only the Linux ZIP carries Prism 1.0. Both use the same mod build. Once Prism 1.0 is final and tested on Windows, one Prism can serve both again.
+- Prism 1.0 is still a pre-release and has not been tested with this mod on Windows. So the Windows packages keep Prism 0.18.0, and only the Proton package carries Prism 1.0. Both use the same mod build. Once Prism 1.0 is final and tested on Windows, one Prism can serve both again.
 
 The mod's own code detects Wine (`ntdll` exports `wine_get_version`). On Windows it lets Prism choose exactly as before. Under Wine it asks only for backends a Linux player can hear: NVDA first, then Prism's Orca, Speech Dispatcher and Spiel bridges. It never falls back to Prism's own choice there, which would be UIA or Wine's SAPI: they accept text and nobody hears it. The logs (`FF8LauncherAccess/launcher.log`, `Reloaded-II/Mods/ff8.accessibility.field/field-navigation.log`) say `Wine detected: Prism speaks through NVDA.` when this works.
 
 ## What you need
 
 - Final Fantasy VIII Remastered from Steam, build 8131267, started at least once with Proton (this creates its prefix in `steamapps/compatdata/1026680`).
-- Linda, running, with its Wine services set up in the game's prefix (step 3 below).
-- Python 3 and the .NET runtime for Linux, version 9 or newer (`dotnet`; on most distributions the package `dotnet-runtime`). It is used once, to patch the Steam launcher the same way the Windows setup does.
-- The Windows x86 .NET 9 runtime inside the game's prefix (step 2). .NET Framework 4.8 is not needed: the launcher runs on Proton's Wine Mono.
+- The Accessibility Mod Manager for Linux, 2.0.17 or newer.
+- Linda, running, with its Wine services set up in the game's prefix (step 2 below).
 
-The Accessibility Mod Manager cannot install this mod on Linux. It refuses Windows setup scripts such as `Prepare.ps1` under Proton, and it supplies the .NET runtime and Prism bridges only for 64-bit games.
+Nothing else: no .NET for Linux, no .NET in the prefix, no .NET Framework 4.8 (the launcher runs on Proton's Wine Mono) and no Python.
 
 ## Install
 
-Close the game. Extract the Linux ZIP outside the game folder and open a terminal in the extracted folder.
-
-1. `python3 install-linux.py status` shows what is found and what is missing.
-2. `python3 install-linux.py install-dotnet` downloads Microsoft's `dotnet-runtime-9.0.23-win-x86.exe`, checks it against Microsoft's published SHA-512 and the SHA-256 Amethyst uses, and runs it with the game's own Proton (`/install /quiet /norestart`). It asks before changing anything.
-3. Set up Linda's NVDA services in the game's prefix once:
+1. Start the game once from Steam and quit, then close it.
+2. Set up Linda's NVDA services in the game's prefix once:
    `linda --setup-wine --wine-prefix "<Steam library>/steamapps/compatdata/1026680/pfx"`
-   (`status` and `install` print the exact path.)
-4. `python3 install-linux.py install` checks the game build, the package files and the original launcher, patches the launcher, writes the Reloaded II profile and copies the mod. It asks first. Use `--game "<folder>"` if the game is not found automatically.
-5. In Steam, open the game's Properties, General, Launch Options, and enter the line `install` prints. It looks like this, with your own user id instead of `<uid>` (the number `id -u` prints):
+3. In Steam, open the game's Properties, General, Launch Options, and enter this line, with your own user id instead of `<uid>` (the number `id -u` prints):
 
    ```
-   WINEDLLOVERRIDES="dinput8=n,b" WINE_HOST_XDG_RUNTIME_DIR=/run/user/<uid> PRESSURE_VESSEL_FILESYSTEMS_RO=/run/user/<uid>/linda %command%
+   WINE_HOST_XDG_RUNTIME_DIR=/run/user/<uid> PRESSURE_VESSEL_FILESYSTEMS_RO=/run/user/<uid>/linda %command%
    ```
 
-   - `WINEDLLOVERRIDES="dinput8=n,b"` makes Wine load the mod's `dinput8.dll` (the Reloaded II bootstrap) instead of its own.
    - `WINE_HOST_XDG_RUNTIME_DIR` tells Linda's helpers inside the prefix where Linda's `linda/wine-bridge.json` is.
    - `PRESSURE_VESSEL_FILESYSTEMS_RO` makes that folder visible, read-only, inside Steam's container.
 
+   The manager puts its own launch text directly before `%command%` and keeps everything you wrote. You can also do this step after installing.
+4. In the manager, enable the buu420 catalog and Beta releases, refresh Mods, find **Whispers of Balamb (Beta)** and choose Install. The manager may ask you to close Steam while it changes the launch options.
+
 Start Linda, then start the game from Steam.
 
-To remove the mod, run `python3 install-linux.py remove` and clear the launch option. It restores the original launcher and every file it replaced. The .NET runtime and Linda's setup stay in the prefix; `linda --unsetup-wine --wine-prefix …` removes Linda's part.
+Uninstall from the manager. It removes the mod's files and only its own launch text; your Linda variables stay. Linda's setup stays in the prefix; `linda --unsetup-wine --wine-prefix …` removes it.
 
-### What install-linux.py does differently from Install.cmd
-
-It is a port of `Setup.ps1` and `Prepare.ps1`, with the same hashes and the same receipt (`WhispersOfBalamb/Standalone/installed.json`) and backups. One thing is specific to Proton: the field host compares the profile's `AppLocation` with the running `FFVIII.exe` path exactly. Proton maps the Steam library that holds the game to drive `S:` (its "gamedrive" option), so the game runs as `S:\steamapps\common\FINAL FANTASY VIII Remastered\FFVIII.exe`, not `Z:\…`. A profile with the `Z:` path was refused ("The Reloaded application profile is for a different game copy."). The script reads the prefix's `dosdevices` and uses the drive Wine itself would choose, which is why the game must have been started once first.
+If you used the earlier hand installation or `install-linux.py` from a test build, remove that first (restore the original `FFVIII_LAUNCHER.exe` and delete the mod files), so the manager does not find files it does not own.
 
 ## Tested
 
 | Date | What | Result |
 |---|---|---|
-| 2026-12-21 | In the game, Proton Experimental (experimental-11.0-20261209), Linda's Wine services set up in the prefix, this source's launcher and field mod assemblies with a Prism 1.0.0-rc1 x86 build | both logs: `Wine detected: Prism speaks through NVDA.`, `Prism initialized. Backend: NVDA`; speech heard in the launcher and in the game |
-| 2026-12-21 | `PrismNativeSpeaker` under Wine 11.23 and Wine Mono, against Prism 0.18.0 x86 and Prism 1.0.0-rc1 x86, no speech | 0.18.0: config version 3 accepted, no Linux backend (NVDA not found under Wine, as described above); 1.0.0-rc1: config version 4 accepted, NVDA chosen |
-| 2026-12-21 | `install-linux.py` install, reinstall and remove against a copy of the needed game files | launcher patched to the expected hash with Linux .NET 10; profile path `S:\…`; remove restored the original files |
-| 2026-12-21 | `install-linux.py install-dotnet` with a throwaway Proton Experimental prefix (outside Steam) | installer verified, .NET 9.0.23 x86 installed in the prefix |
-| 2026-12-17 | The launcher patch with Linux `dotnet` on a real installation | byte-identical to the Windows result (`A72BD44E…3051`) |
+| 2026-12-21 | In the game, Proton Experimental (experimental-11.0-20261209), Linda's Wine services set up in the prefix, this source's launcher and field mod assemblies with a Prism 1.0.0-rc1 x86 build, installed by hand with the launcher patched on disk | both logs: `Wine detected: Prism speaks through NVDA.`, `Prism initialized. Backend: NVDA`; speech heard in the launcher and in the game |
+| 2026-12-21 | The unchanged manager 2.0.17's own install code (catalog release with `linuxPackage`, `ProtonSteamInstallCoordinator`) on a Proton package built by `make-proton-package.py`, with stand-ins for Steam and the game folder | the Proton package is chosen and accepted; Steam's launch option becomes the user's Linda variables, then the manager's wrapper with `replaceExecutable`, `Ff8.Launcher.Proton.exe` and `dinput8=n,b`, then `%command%`; uninstall restores the launch option byte for byte and leaves only the original files. With the catalog naming `FFVIII.exe` the manager refuses the package, as expected |
+| 2026-12-21 | The manager's real wrapper program and Steam's expanded command, ending in Wine (11.23) in a throwaway prefix with Proton's `S:` and `Z:` drives, a copy of the stock launcher | the wrapper passes `Z:\…\FFVIII_LAUNCHER.exe` to `Ff8.Launcher.Proton.exe`, which runs from `S:`; it patched the launcher in memory under Wine Mono to exactly `A72BD44E…3051` and ran it. That launcher then stopped where the stock one does without Steam and sound, which this test did not provide |
+| 2026-12-21 | A stand-in `FFVIII.exe` (it only loads `dinput8.dll`) in that installed folder, with the wrapper's Wine setting, in a prefix with no .NET installed | `dinput8.dll` started the bundled x86 .NET 9.0.23 runtime, the field host accepted the `FFVIII.exe` profile, and the field mod started (`Reloaded II loaded the FFVIII field mod from its portable profile.`). A `Z:` profile was accepted too; a profile for another file was refused. The 0.1.231 host refused both forms, and the 0.1.231 bootstrap found no runtime |
+| 2026-12-21 | `tests` (.NET 10 on Linux) and `packaging/linux/test_proton_packaging.py` | 282 checks and 12 tests pass |
 
-Not tested: Prism 1.0 on real Windows; a Prism 1.0 x86 built with MSVC (the test used a clang-cl build); Orca or Speech Dispatcher (no 32-bit bridge exists); the Steam Deck; Flatpak Steam.
+Not tested: a full start through real Steam and Proton with the manager (the launcher window, the game and speech after a manager install); real Windows; a Prism 1.0 x86 or `dinput8.dll` built with MSVC (the tests used clang-cl builds); Orca or Speech Dispatcher (no 32-bit bridge exists); the Steam Deck; Flatpak Steam.
 
 ## Known limits
 
 - **Linda is required.** Orca-only users get no speech: Prism has no 32-bit Wine bridge to Orca or Speech Dispatcher. That would have to come from Prism.
 - **Steam Deck:** not covered. Linda's helpers do not reach inside Steam's container there.
-- **Silent NVDA without Linda:** under Wine, Prism 1.0's NVDA probe can report success even when nothing serves NVDA (Wine clears the call's error status). Then the log says `Prism speaks through NVDA` and nothing is heard. If that happens, check that Linda runs and that `linda --setup-wine` was done for this prefix. For this 32-bit game nothing else could speak anyway.
+- **Silent NVDA without Linda:** under Wine, Prism 1.0's NVDA probe can report success even when nothing serves NVDA (Wine clears the call's error status). Then the log says `Prism speaks through NVDA` and nothing is heard. If that happens, check that Linda runs, that `linda --setup-wine` was done for this prefix and that the launch option has Linda's variables. For this 32-bit game nothing else could speak anyway.
+- **Another launcher build:** if Steam updates `FFVIII_LAUNCHER.exe`, `Ff8.Launcher.Proton.exe` starts it without launcher accessibility and writes the reason to `FF8LauncherAccess/launcher.log`. The game itself still starts with the mod, as long as `FFVIII.exe` is still build 8131267.
+
+## The bundled .NET runtime
+
+`Reloaded-II/Runtime/x86` holds Microsoft's .NET Runtime 9.0.23 for Windows x86 from `https://builds.dotnet.microsoft.com/dotnet/Runtime/9.0.23/dotnet-runtime-9.0.23-win-x86.zip` (SHA-512 checked by the package tool against Microsoft's release metadata), without `dotnet.exe` and `createdump.exe`, which are not needed. Its own `LICENSE.txt` (Microsoft .NET Library license) allows distributing it with a program under its "Distributable Code" terms; that license and `ThirdPartyNotices.txt` are kept beside it and in `WhispersOfBalamb/notices/DotNet/`.

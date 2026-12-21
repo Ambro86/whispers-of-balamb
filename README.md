@@ -22,14 +22,14 @@ Close the game and its launcher. The game needs the [Windows x86 .NET 9 Runtime]
 
 ### Linux (Steam with Proton)
 
-Use the ZIP ending in **beta-linux.zip**, not the Windows ZIP or Amethyst. Speech needs the [Linda](https://github.com/getlinda/linda) screen reader. This ZIP carries a test release of Prism 1.0, the first Prism that can reach Linda from a 32-bit game. Orca alone and the Steam Deck are not supported yet.
+Install it from the Accessibility Mod Manager for Linux, version 2.0.17 or newer. On Linux the manager picks the release's separate Proton package; the Windows ZIP is not used. Speech needs the [Linda](https://github.com/getlinda/linda) screen reader: the Proton package carries a test release of Prism 1.0, the first Prism that can reach Linda from a 32-bit game. Orca alone and the Steam Deck are not supported yet.
 
-1. Start the game once from Steam and quit, so Proton creates its prefix. Close the game.
-2. Extract the ZIP outside the game folder. In a terminal in that folder run `python3 install-linux.py status`, then `python3 install-linux.py install-dotnet` for the x86 .NET 9 runtime.
-3. Run `linda --setup-wine --wine-prefix` with the prefix path the script prints, then `python3 install-linux.py install`.
-4. Enter the Steam launch option the script prints. Start Linda, then the game.
+1. Start the game once from Steam and quit, so Proton creates its prefix. Close Steam if the manager asks.
+2. Set up Linda's services in the game's prefix once: `linda --setup-wine --wine-prefix "<Steam library>/steamapps/compatdata/1026680/pfx"`.
+3. In Steam, add Linda's variables in front of `%command%` in the game's launch options (see [Linux support](LINUX.md)). The manager keeps them when it adds its own launch text.
+4. In the manager, enable the buu420 catalog and Beta releases, find **Whispers of Balamb (Beta)** and choose Install. Start Linda, then the game from Steam.
 
-`python3 install-linux.py remove` restores the original files. Requirements, the launch option and what has been tested are in [Linux support](LINUX.md).
+The manager removes the mod and its launch text when you uninstall. The original launcher is never changed. Requirements and what has been tested are in [Linux support](LINUX.md).
 
 Setup checks the original game and launcher and stops on conflicting files. If another mod owns dinput8.dll, keep a backup and resolve the conflict first. The Japanese executable and the non-remastered PC edition are unsupported.
 
