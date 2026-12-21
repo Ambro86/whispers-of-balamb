@@ -61,23 +61,35 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
     /// <remarks>
     /// Prism's header undertakes to increment this whenever a field is added to or
     /// removed from the struct, and it has: 1, then 2 when the struct was cut back to the
-    /// version byte alone, then 3 when the registry and availability fields arrived.
+    /// version byte alone, then 3 when the registry and availability fields arrived, then 4
+    /// in Prism 1.0 when the availability baseline callback was appended.
     /// Whoever brings the DLL forward moves this and the struct together.
     /// </remarks>
-    internal const byte SupportedPrismConfigVersion = 3;
+    internal const byte SupportedPrismConfigVersion = 4;
 
-    // Backend ids from prism.h. They are the same in every Prism release from 0.17.3 on.
+    // Backend ids from prism.h. They are the same in every Prism release from 0.17.3 through
+    // 1.0.0-rc1.
+    internal const ulong PrismBackendNvda = 0x89CC19C5C4AC1A56UL;
     internal const ulong PrismBackendOrca = 0x10AA1FC05A17F96CUL;
     internal const ulong PrismBackendSpeechDispatcher = 0xE3D6F895D949EBFEUL;
     internal const ulong PrismBackendSpiel = 0x478B44F14AD3D89CUL;
     private const ulong PrismBackendIsSupportedAtRuntime = 1UL << 0;
 
     /// <summary>
-    /// The only Prism backends a Linux player can hear under Wine or Proton, in Prism's own
-    /// priority order. Each is a Wine bridge to a service on the Linux desktop.
+    /// The only Prism backends a Linux player can hear under Wine or Proton, tried in this
+    /// order. NVDA comes first: a Linux screen reader can serve NVDA's controller interface
+    /// inside the Wine prefix (Linda does), and Prism 1.0 can find it there because it probes
+    /// the interface when Wine cannot list it. The rest are Prism's Wine bridges to services
+    /// on the Linux desktop, in Prism's own priority order.
+    /// <para>Known gap: under Wine 11 a failed NVDA probe call can come back as success
+    /// (Wine's RPC client clears the status when an NVDA function has both comm_status and
+    /// fault_status on its return value), so Prism 1.0 may report and open NVDA even when
+    /// nothing serves it in the prefix. Then speech is silent, as it would be with any other
+    /// choice where no Linux screen reader listens.</para>
     /// </summary>
-    internal static readonly ulong[] LinuxBridgeOrder =
+    internal static readonly ulong[] WineBackendOrder =
     {
+        PrismBackendNvda,
         PrismBackendOrca,
         PrismBackendSpeechDispatcher,
         PrismBackendSpiel
@@ -212,6 +224,15 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
             BindExports();
 
             var config = configInitNative();
+            if (config.Version == 0 || config.Version > SupportedPrismConfigVersion)
+            {
+                // A newer Prism may have grown the struct past what is declared here.
+                log("Prism initialization refused: the library's config version " + config.Version +
+                    " is newer than this speaker declares (" + SupportedPrismConfigVersion + ").");
+                ReleaseFailedInitialization();
+                return;
+            }
+
             context = initNative(ref config);
             if (context == IntPtr.Zero)
             {
@@ -221,12 +242,13 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
             }
 
             // Under Wine, create_best picks UIA or Wine's SAPI. Both accept text and report
-            // success, but no Linux screen reader hears them. Only Prism's Wine bridges reach the
-            // Linux desktop, so under Wine only those are asked for. Windows is unchanged.
+            // success, but no Linux screen reader hears them. Under Wine only NVDA (served by a
+            // Linux screen reader inside the prefix) and Prism's Wine bridges are asked for.
+            // Windows is unchanged.
             var underWine = RunningUnderWine();
             if (underWine)
             {
-                BindLinuxBridgeExports();
+                BindWineSelectionExports();
             }
 
             backend = SelectBackend(
@@ -239,8 +261,8 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
             if (underWine)
             {
                 log(backend == IntPtr.Zero
-                    ? "Wine detected: no Prism Linux bridge (Orca, Speech Dispatcher, Spiel) is available."
-                    : "Wine detected: Prism speaks through its Linux bridge " +
+                    ? "Wine detected: no Prism backend that reaches Linux (NVDA, Orca, Speech Dispatcher, Spiel) is available."
+                    : "Wine detected: Prism speaks through " +
                       (PtrToStringUtf8(backendNameNative(backend)) ?? "<unknown>") + ".");
             }
 
@@ -287,8 +309,9 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
 
     /// <summary>
     /// Chooses the speech backend. On Windows this is Prism's own choice, exactly as before.
-    /// Under Wine it is the first Linux bridge that is supported at run time and opens; there
-    /// is deliberately no fallback to Prism's choice, which would settle on a mute backend.
+    /// Under Wine it is the first backend in <see cref="WineBackendOrder"/> that is supported
+    /// at run time and opens; there is deliberately no fallback to Prism's choice, which would
+    /// settle on a mute backend.
     /// </summary>
     internal static IntPtr SelectBackend(
         bool underWine,
@@ -303,7 +326,7 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
             return createBest();
         }
 
-        foreach (var id in LinuxBridgeOrder)
+        foreach (var id in WineBackendOrder)
         {
             var candidate = create(id);
             if (candidate == IntPtr.Zero)
@@ -334,7 +357,7 @@ internal sealed class PrismNativeSpeaker : ISpeechOutput, IDisposable
         return ntdll != IntPtr.Zero && GetProcAddress(ntdll, "wine_get_version") != IntPtr.Zero;
     }
 
-    private void BindLinuxBridgeExports()
+    private void BindWineSelectionExports()
     {
         createNative = GetExport<PrismCreateDelegate>("prism_registry_create");
         getFeaturesNative = GetExport<PrismBackendGetFeaturesDelegate>("prism_backend_get_features");
@@ -497,7 +520,11 @@ internal enum PrismError
 /// MarshalDirectiveException; the mod runs on .NET 8 and does not hit that rule. Do not
 /// "tidy" this to match the mod.</para>
 ///
-/// <para>Natural alignment is required — no <c>Pack</c> — giving 32 bytes on x86.</para>
+/// <para>Natural alignment is required — no <c>Pack</c> — giving 36 bytes on x86 for
+/// version 4 (Prism 1.0), which appended <c>availability_baseline_callback</c>. An older
+/// Prism writes only its own 32-byte version 3 into this larger block, which is safe; a
+/// newer, larger one would not be, hence the version check after
+/// <c>prism_config_init</c>.</para>
 /// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 internal struct PrismConfig
@@ -510,4 +537,5 @@ internal struct PrismConfig
     public uint AvailabilityDebounceSamples;
     public uint AvailabilityBackoffMaxMs;
     public byte AvailabilityAutoPowerManage;
+    public IntPtr AvailabilityBaselineCallback;
 }
