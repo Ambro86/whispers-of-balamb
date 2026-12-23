@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ff8.Accessibility.Navigation;
 
@@ -12,6 +13,9 @@ internal static class StoryNavigation
 
     internal static string SceneCrossing(int field, int script, int stage) => (field, script, stage) switch
     {
+        (104, 81, 205) => "Board the Timber train",
+        (264, 115, 205) => "Approach Zell",
+        (717, 170, 224) => "Approach the piano",
         (330, 69, 81) => "Scout behind the cars",
         (139, 112, 16 or 17 or 19) => "Continue along the hallway",
         (159, 81, >= 16 and <= 30) => "Meet Quistis at the gate",
@@ -36,6 +40,12 @@ internal static class StoryNavigation
             if (entrance == null && preferred >= 0 && frame.ContinuedBeacon?.Id == preferred &&
                 frame.ContinuedBeacon.Label == goal) entrance = frame.ContinuedBeacon;
             if (entrance != null) result.Add(entrance);
+            return result;
+        }
+
+        if (TimberStep(frame, preferred, out FieldTarget stepToTimber))
+        {
+            if (stepToTimber != null) result.Add(stepToTimber);
             return result;
         }
 
@@ -99,6 +109,91 @@ internal static class StoryNavigation
             result.Add(exit);
         }
         return result;
+    }
+
+    // On the first forest path and at the brook, the party talks while
+    // walking. Only these two counters can advance with the same active exit.
+    internal static bool SameForestExit(FieldSnapshot frame, int previous, int id, int script)
+    {
+        int destination = (frame.Id, previous, frame.StoryProgress) switch
+        {
+            (819, 22, 216) => 817,
+            (817, 216, 217) => 820,
+            _ => -1
+        };
+        return destination > 0 && frame.Targets.Exists(t => t.Id == id && t.Script == script &&
+            t.Kind == CueKind.Exit && t.Destination == destination);
+    }
+
+    // Several consecutive scenes use the same story number. Use the
+    // current room and its live exits, push lines and local script flags.
+    // An inactive trigger must not fall back to the route we just came in.
+    private static bool TimberStep(FieldSnapshot frame, int preferred, out FieldTarget step)
+    {
+        FieldTarget Through(int destination) => frame.Targets.FindAll(t =>
+            t.Kind == CueKind.Exit && t.Destination == destination).MinBy(t =>
+                t.Id == preferred ? -1 : frame.Player.Position.Distance(t.Location.Position));
+        FieldTarget Trigger(int script) => frame.Targets.Find(t => t.StoryOnly &&
+            t.Script == script && SceneCrossing(frame.Id, script, frame.StoryProgress) == t.Label);
+        FieldTarget Find(string name) => frame.Targets.Find(t => t.Label == name);
+        FieldTarget WalkUp(string label, int script, string action)
+        {
+            var actor = frame.Targets.Find(t => t.Script == script && t.Kind == CueKind.Person &&
+                t.Label == label && t.InteractionActor == -1);
+            // Walk into the activated contact radius, without offering a
+            // second NPC or asking the player to press Confirm on approach.
+            return actor == null ? null : new FieldTarget(actor.Id, action, CueKind.Exit, actor.Location, 6)
+                { Script = actor.Script, StoryOnly = true };
+        }
+        switch (frame.Id, frame.StoryProgress)
+        {
+            case (127, 205):
+                step = frame.TicketBought switch
+                {
+                    false => Find("Train platform ticket check"),
+                    true => Through(104),
+                    _ => null
+                };
+                break;
+            case (104, 205): step = Trigger(81); break;
+            case (265, 205): step = Find("Train corridor") ?? Through(263); break;
+            case (263, 205): step = Through(264); break;
+            case (264, 205): step = Trigger(115); break;
+            // bvtr_2 script 94 sets W256 to 22 before the dream. The
+            // forest updates it as Laguna crosses each conversation line.
+            case (818, 22 or 216): step = Through(819); break;
+            case (819, 22 or 216 or 217 or 218): step = Through(817); break;
+            case (817, 216 or 217 or 218): step = Through(820); break;
+            case (820, 217 or 218): step = Through(821); break;
+            case (821, 218): step = Find("Van"); break;
+            case (757, 222): step = Through(759); break;
+            case (759, 222): step = Through(741); break;
+            case (741, 222): step = Through(736); break;
+            case (736, 222 or 223 or 224 or 226): step = Through(717); break;
+            case (717, 223): step = Find("Waitress"); break;
+            case (717, 224): step = Trigger(170); break;
+            case (717, 226): step = WalkUp("Kiros", 67, "Return to the table"); break;
+            case (717, 228): step = Through(736); break;
+            case (736, 228): step = Find("Receptionist"); break;
+            case (738, 228): step = frame.JuliaStep is 0 or 2 ? Find("Julia") : null; break;
+            case (919, 235):
+                step = frame.ContactMet switch
+                {
+                    false => WalkUp("Man at the station", 81, "Approach the man at the station"),
+                    true => Through(918),
+                    _ => null
+                };
+                break;
+            case (892, 235): step = Through(894); break;
+            case (894, 235): step = Through(895); break;
+            // The third car introduces her by appearance. Keep that same
+            // label after the cutscene until the player learns her name.
+            case (895, 235):
+                step = Find("Woman on the bed") ?? Find("Woman") ?? Find("Rinoa");
+                break;
+            default: step = null; return false;
+        }
+        return true;
     }
 
     private static string WorldGoal(int story) => story switch
@@ -212,10 +307,6 @@ internal static class StoryNavigation
         (251, 142 or 518) => t.Label == "Headmaster Cid",
         (251, 145) => t.Script == 76 && t.Label == "Headmaster Cid",
         (162, 195) => t.Label == "Headmaster Cid",
-        (104, 205) => t.Label == "Station Staff",
-        (265, 205) => t.Label == "Zell",
-        (717, 223 or 224 or 226) => t.Label == "Julia",
-        (895, 235) => t.Label is "Rinoa" or "Dog",
         (893, 245 or 255 or 265) => t.Label is "Watts" or "Rinoa" or "Zone",
         (679, 320) => t.Id is >= 420 and <= 424,
         (761, >= 350 and < 354) => t.Label.Contains("Guard", StringComparison.OrdinalIgnoreCase),

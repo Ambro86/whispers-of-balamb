@@ -25,6 +25,12 @@ inline void removeMappedActions(std::uint8_t* keys,int scene,unsigned reserved) 
 // Additional gait request for the downhill escape only. The native field
 // reader resolves the walk action after Remastered has mapped the devices.
 constexpr int slowStep=16;
+// A live pursuit may coexist with the player's own Square / X presses.
+// This flag only changes cancellation. It must never reach the key buffer.
+constexpr int followCardRunner=32;
+inline bool buttonTakeover(unsigned buttons,bool chasing) {
+    return (buttons & ~(chasing ? 0x4000u : 0u))!=0;
+}
 inline bool downhillControl(int scene,int story,unsigned config,unsigned binding) {
     // Legacy custom controls can repurpose this slot. Never press another
     // action when the save no longer maps it to field walk (bit 0x10).
@@ -37,6 +43,7 @@ class WalkInput {
     Time published=0;
 public:
     bool walkingSlowly() const { return (bits&slowStep)!=0; }
+    bool chasing() const { return (bits&followCardRunner)!=0; }
     bool active() const { return scene!=0; }
     void cancel(int reason=0) {
         if (active()) { scene=bits=0; result=reason; }
@@ -50,7 +57,8 @@ public:
         if (result!=1) return result;
         // Zero in a live scene is a temporary wait for a clear route.
         // Keep monitoring takeover and expiry without issuing a direction.
-        if ((current!=-2 && current<74) || mask<0 || mask>31 ||
+        if ((current!=-2 && current<74) || mask<0 || mask>63 ||
+            ((mask&followCardRunner) && (current!=165 && current!=167 && current!=174)) ||
             ((mask&slowStep) && (current!=328 || !(mask&15))) ||
             (mask&3)==3 || (mask&12)==12) {
             cancel(-2);

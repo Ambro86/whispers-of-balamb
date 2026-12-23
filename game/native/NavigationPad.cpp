@@ -143,7 +143,7 @@ DWORD WINAPI filtered(DWORD index,XINPUT_STATE* state) {
             stickDirections=(input.sThumbLX>16383 ? 8u : input.sThumbLX<-16383 ? 4u : 0u) |
                             (input.sThumbLY>16383 ? 1u : input.sThumbLY<-16383 ? 2u : 0u);
             stickAt=now;
-            if (walk.active() && (input.wButtons || input.bRightTrigger>=48 ||
+            if (walk.active() && (buttonTakeover(input.wButtons,walk.chasing()) || input.bRightTrigger>=48 ||
                 abs(int(input.sThumbLX))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
                 abs(int(input.sThumbLY))>XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE)) walk.cancel();
         }
@@ -167,7 +167,7 @@ void sonySample(const ff8nav::SonyInput* input) {
         if (!input) {
             sony.reset();
             if (directWalking) walk.cancel();
-        } else if (sony.sample(*input,GetTickCount()) && walk.active()) walk.cancel();
+        } else if (sony.sample(*input,GetTickCount(),walk.chasing()) && walk.active()) walk.cancel();
     }
     ReleaseSRWLockExclusive(&lock);
 }

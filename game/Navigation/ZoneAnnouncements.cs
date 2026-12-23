@@ -7,7 +7,8 @@ internal sealed class ZoneAnnouncements
 {
     private long entered;
     private int zone = -1;
-    private bool namePending, scenePending, waiting;
+    private bool namePending, scenePending;
+    private string lastHint;
 
     internal void Enter(int id, long now)
     {
@@ -15,14 +16,18 @@ internal sealed class ZoneAnnouncements
         entered = now;
         namePending = true;
         scenePending = id is 220 or 159;
-        waiting = false;
+        lastHint = null;
     }
 
-    internal static string WaitHint(int field, int story) => (field, story) switch
+    internal static string WaitHint(int field, int story, int juliaStep = -1) => (field, story) switch
     {
         // bg2f_4 director 77 starts the roll call on its own timer. Talking
         // to the pacing Zell is optional and never advances the timer.
         (141, 142) => "Wait here for the SeeD exam results.",
+        // glhtr1a director 183 returns control twice, waiting for
+        // Julia's interaction 119 to advance B1025 on both occasions.
+        (738, 228) when juliaStep == 0 => "Move south toward Julia.",
+        (738, 228) when juliaStep == 2 => "Talk to Julia again.",
         (330, 83) => "Wait in Central Square for the patrol.",
         _ => null
     };
@@ -36,7 +41,7 @@ internal sealed class ZoneAnnouncements
     };
 
     internal void Tick(int field, int story, long now, TextWindowReader places, bool movies,
-        bool playable, bool busy, Func<string, bool> speak)
+        bool playable, bool busy, Func<string, bool> speak, int juliaStep = -1)
     {
         if (field != zone || now - entered < 170) return;
         if (namePending && (playable || now - entered >= 450) && !busy)
@@ -64,7 +69,7 @@ internal sealed class ZoneAnnouncements
             if (line == null || !movies || elapsed > (field == 220 ? 10500 : 3800)) scenePending = false;
             else if (!busy && elapsed >= (field == 220 ? 2200 : 700) && speak(line)) scenePending = false;
         }
-        if (playable && !busy && !waiting && WaitHint(field, story) is string hint)
-            waiting = speak(hint);
+        if (playable && !busy && WaitHint(field, story, juliaStep) is string hint &&
+            lastHint != hint && speak(hint)) lastHint = hint;
     }
 }

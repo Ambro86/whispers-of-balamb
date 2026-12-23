@@ -506,5 +506,40 @@ int main() {
         CHECK(!w.active() && !keys[0xd0]);
         CHECK(w.drive(battle,up,250)==-2);
     }
+    {
+        using namespace ff8nav;
+        constexpr unsigned card=0x4000;
+        for (int scene : {165,167,174}) {
+            WalkInput w;
+            std::uint8_t keys[256]={};
+            CHECK(w.drive(scene,followCardRunner|right,100)==1 && w.chasing());
+            CHECK(!buttonTakeover(card,w.chasing()) && buttonTakeover(card,false));
+            for (unsigned other : {1u,4u,0x1000u,0x2000u,0x8000u}) CHECK(buttonTakeover(card|other,w.chasing()));
+            keys[0x1e]=0x80;
+            w.apply(keys,scene,115);
+            CHECK(w.active() && keys[0xcd]==0x80 && keys[0x1e]==0x80);
+            CHECK(w.drive(scene,followCardRunner,135)==1 && w.chasing());
+            keys[0x1e]=keys[0xcd]=0;
+            w.apply(keys,scene,150);
+            CHECK(!keys[0x1e] && !keys[0xcd] && w.active());
+            keys[0xc8]=0x80;
+            w.apply(keys,scene,155);
+            CHECK(!w.active() && !w.chasing());
+        }
+        WalkInput off;
+        CHECK(off.drive(170,followCardRunner|down,0)==-2);
+        SonyNavigation device;
+        SonyInput sample{};
+        sample.buttons=card;
+        CHECK(!device.sample(sample,10,true));
+        sample.buttons=0;
+        CHECK(!device.sample(sample,20,true));
+        sample.buttons=card;
+        CHECK(!device.sample(sample,40,true));
+        sample.moving=true;
+        CHECK(device.sample(sample,60,true));
+        sample.moving=false;
+        CHECK(device.sample(sample,70,false));
+    }
     std::printf("PASS %d controller and auto-walk checks including battle controls, takeover, expiry and clock wrap\n",assertions);
 }

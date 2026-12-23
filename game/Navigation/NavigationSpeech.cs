@@ -15,13 +15,18 @@ internal static class NavigationSpeech
         _ => "Straight ahead."
     };
 
-    internal static string Start(FieldSnapshot frame, FieldTarget target)
+    internal static string Start(FieldSnapshot frame, FieldTarget target, bool controller = false)
     {
+        // These Story labels are instructions, not destination names.
+        if (target.StoryOnly && frame.Id is 104 or 264 or 717 or 919)
+            return "Auto-walk. " + target.Label + ".";
         string action = (frame.Id, frame.StoryProgress, target.Label) switch
         {
             (-2, _, _) when target.Id >= 10000 => "Stopping on arrival.",
             _ when ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel) =>
-                "Get ready to press the card button.",
+                controller ? "Release the trigger. Get ready to press the card button." : "Get ready to press the card button.",
+            (738, 228, "Julia") when frame.JuliaStep == 0 => "Move south toward Julia.",
+            (738, 228, "Julia") when frame.JuliaStep == 2 => "Talk to Julia again.",
             (137, 142, "Second-floor hallway" or "Classroom hallway") => "Wait there for the SeeD exam results.",
             (137, 145, "Second-floor hallway" or "Classroom hallway") => "Return to the classroom hallway.",
             (251, 145, "Headmaster Cid") => "You can speak to Cid before leaving.",

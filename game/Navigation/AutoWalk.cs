@@ -21,6 +21,36 @@ internal sealed class AutoWalk
     private FieldPoint? sample, progressPlayer, progressActor;
     private long sampleAt, movedAt;
     internal bool Pursuing { get; private set; }
+    private readonly bool chasing;
+    internal AutoWalk(bool chaseRunner = false) => chasing = chaseRunner;
+    // Bit 5 tells the native takeover filter to leave manual Card taps alone.
+    internal int WithContext(int direction) => chasing ? direction | 32 : direction;
+
+    // This is a manual card challenge. Keep updating the same runner until
+    // FFVIII takes control for the prompt. Never press or queue Card here.
+    internal static bool ChaseRunner(FieldSnapshot frame, FieldTarget target) =>
+        target.Kind == CueKind.Person && ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel);
+
+    private long? lastInRange;
+    internal bool AnnounceCardWindow(bool inRange, long now)
+    {
+        if (!inRange) return false;
+        bool cue = lastInRange == null || now - lastInRange.Value >= 1500;
+        lastInRange = now;
+        return cue;
+    }
+
+    internal bool MatchPace(FieldSnapshot frame, FieldTarget target)
+    {
+        if (!target.CanConfirm || !ChaseRunner(frame, target) ||
+            frame.Player.Position.PlanarDistance(target.Location.Position) > target.InteractionDistance * .75)
+            return false;
+        // At close range a full running stride can overtake the child.
+        // Coast briefly, then steer again as soon as the gap opens.
+        bestDistance = double.PositiveInfinity;
+        obstruction = null;
+        return true;
+    }
 
     internal void ResumePursuit()
     {

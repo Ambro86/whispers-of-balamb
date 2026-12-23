@@ -1,5 +1,6 @@
 #pragma once
 #include "NavigationPad.h"
+#include "WalkInput.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -105,7 +106,7 @@ public:
         if (hat&12) x=0;
         if (hat&3) y=0;
     }
-    bool sample(const SonyInput& input,Time now) {
+    bool sample(const SonyInput& input,Time now,bool chasing=false) {
         if (!connected(now)) { direct.disconnect(0); held=false; }
         present=true;
         last=now;
@@ -115,7 +116,7 @@ public:
         if (input.left>=64 && !held) since=now;
         held=input.left>=(held ? 48u : 64u);
         auto visible=direct.filter(0,input.buttons,input.left,input.right,direct.controlScene(now)!=0,now);
-        return input.moving || visible || input.right>=48;
+        return input.moving || buttonTakeover(visible,chasing) || input.right>=48;
     }
     Command read(int scene,Time now) {
         if (present && !connected(now)) reset();

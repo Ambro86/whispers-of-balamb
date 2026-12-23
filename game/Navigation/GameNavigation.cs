@@ -127,7 +127,7 @@ internal sealed class GameNavigation
                     bool focused = HasFocus();
                     long now = clock.ElapsedMilliseconds;
                     int room = -1;
-                    int loaded = -1, stage = -1;
+                    int loaded = -1, stage = -1, juliaStep = -1;
                     bool menu = focused && menus?.Update(now, HasFocus) == true;
                     if (focused && !menu && run != null &&
                         (reader.TryRead(out FieldSnapshot snapshot) ||
@@ -145,6 +145,7 @@ internal sealed class GameNavigation
                         run.Update(snapshot, now, menus, action);
                         loaded = snapshot.Id;
                         stage = snapshot.StoryProgress;
+                        juliaStep = snapshot.JuliaStep;
                         if (menus?.CanDescribeRoom == true) room = snapshot.Id;
                     }
                     else if (focused && !menu && menus?.CanBrowseNavigation == true &&
@@ -175,7 +176,7 @@ internal sealed class GameNavigation
                     }
                     if (loaded != -1 && menus?.SettingsVisible == false && descriptions?.InMovie != true)
                         run.announcements.Tick(loaded, stage, now, places, options.Values.CanPlay(DescriptionKind.Movie),
-                            menus.CanBrowseNavigation, priority.Busy, text => run.Speak(text, interrupt: false));
+                            menus.CanBrowseNavigation, priority.Busy, text => run.Speak(text, interrupt: false), juliaStep);
                     descriptions?.Tick(now, focused && HasFocus(), menus.SettingsVisible, menus.InField,
                         room, catalog.EnemyKey(menus.VisibleEnemy), priority.Busy);
                     int interval = run?.walking != null || menus?.NeedsFastPolling == true ? 8 : descriptions?.InMovie == true ? 22 :
@@ -253,7 +254,11 @@ internal sealed class GameNavigation
         // before the engine changes rooms. Clear it without an erroneous
         // "target unavailable" announcement over the start of the new scene.
         if (group == StoryGroup && selected >= 0 && selectedStory != frame.StoryProgress)
-            ResetSelection();
+        {
+            if (StoryNavigation.SameForestExit(frame, selectedStory, selected, selectedScript))
+                selectedStory = frame.StoryProgress;
+            else ResetSelection();
+        }
         if (walking != null && (menus?.CanBrowseNavigation != true || !frame.OnFoot)) EndWalk();
         hasControl = true;
         if (!frame.ExamCar)
@@ -486,17 +491,17 @@ internal sealed class GameNavigation
                 return;
             }
             pad.Halt(controller && pad.DirectSony);
-            if (target.CanConfirm)
+            if (target.CanConfirm && !AutoWalk.ChaseRunner(frame, target))
             {
                 Arrive(frame, target);
                 return;
             }
-            walking = new AutoWalk();
+            walking = new AutoWalk(AutoWalk.ChaseRunner(frame, target));
             LogDormitoryWalk(frame, target, "start");
             guiding = true;
             routeBlocked = false;
             steerDue = beaconDue = 0;
-            Speak(NavigationSpeech.Start(frame, target));
+            Speak(NavigationSpeech.Start(frame, target, controller));
             return;
         }
         if (action is NavigationAction.PreviousCategory or NavigationAction.NextCategory)
@@ -559,7 +564,7 @@ internal sealed class GameNavigation
             selected = -1;
             audio.Stop(BeaconVoice);
             if (frame.Id == MenuSpeech.OpeningHallway && menus?.RepeatHallwayPrompt() == true) return;
-            if (group == StoryGroup && ZoneAnnouncements.WaitHint(frame.Id, frame.StoryProgress) is string hint)
+            if (group == StoryGroup && ZoneAnnouncements.WaitHint(frame.Id, frame.StoryProgress, frame.JuliaStep) is string hint)
             {
                 Speak(hint);
                 return;
@@ -666,7 +671,7 @@ internal sealed class GameNavigation
 
     private bool Drive(int fieldId, int input, long now)
     {
-        int result = input == 0 ? 0 : pad.Drive(fieldId, input);
+        int result = input == 0 ? 0 : pad.Drive(fieldId, walking.WithContext(input));
         if (result != 1)
         {
             EndWalk();
@@ -723,7 +728,26 @@ internal sealed class GameNavigation
 
         // Native interaction can succeed before the last waypoint, including
         // across counters or while collision keeps us outside the marker.
-        if (target.CanConfirm)
+        if (walking != null && AutoWalk.ChaseRunner(frame, target))
+        {
+            if (walking.AnnounceCardWindow(target.CanConfirm, now))
+            {
+                log("Running boy in range. Keeping pace for a manual challenge.");
+                Speak("Tap Card repeatedly.");
+            }
+            if (walking.MatchPace(frame, target))
+            {
+                // Zero still polls for manual movement, unlike ending a walk.
+                if (pad.Drive(frame.Id, walking.WithContext(0)) != 1)
+                {
+                    EndWalk();
+                    Speak("Auto-walk stopped.");
+                }
+                steerDue = 0;
+                return;
+            }
+        }
+        else if (target.CanConfirm)
         {
             Arrive(frame, target);
             return;
@@ -761,7 +785,7 @@ internal sealed class GameNavigation
             audio.Stop(BeaconVoice);
             if (walking != null)
             {
-                if (!walking.CanWait(now) || pad.Drive(frame.Id, 0) != 1)
+                if (!walking.CanWait(now) || pad.Drive(frame.Id, walking.WithContext(0)) != 1)
                 {
                     EndWalk();
                     Speak("Auto-walk stopped.");

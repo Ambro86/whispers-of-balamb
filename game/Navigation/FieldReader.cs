@@ -59,6 +59,8 @@ internal sealed class FieldSnapshot
     internal int StoryProgress = -1;
     internal int DormitoryCostume = -1;
     internal bool CidGiftReceived;
+    internal bool? TicketBought, ContactMet;
+    internal int JuliaStep = -1;
     // A hidden runner never enters Targets. Only an existing selection can
     // use this identity to pause between laps without steering or pinging.
     internal int HiddenRunner = -1;
@@ -435,6 +437,12 @@ internal sealed partial class FieldReader
             Camera = view,
             DormitoryCostume = costume,
             HiddenRunner = hiddenRunner,
+            // Station script 68 sells the ticket.
+            TicketBought = field == 127 && stage == 205 && memory.Byte(StoryProgress + (661 - 256), out byte ticket)
+                ? (ticket & 32) != 0 : null,
+            ContactMet = field == 919 && stage == 235 ? StationContact(count) : null,
+            JuliaStep = field == 738 && stage == 228 && memory.Byte(StoryProgress + (1025 - 256), out byte julia)
+                ? julia : -1,
             // bgsido_2, Cid's interaction 78 sets B460 bit zero after the presentation.
             CidGiftReceived = field == 251 && stage == 145 &&
                 memory.Byte(StoryProgress + (460 - 256), out byte gift) && (gift & 1) != 0,
@@ -458,6 +466,26 @@ internal sealed partial class FieldReader
         };
         return true;
     }
+
+    private bool? StationContact(int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            int offset = i * ActorSize;
+            if (Word(actors, offset + 0x178) == 81 && Short(actors, offset + 0x218) == 9)
+                return StationContactState(Word(actors, offset + 0x1F6), actors[offset + 0x249]);
+        }
+        return null;
+    }
+
+    // Both replies end with Watts reducing his push radius and turning
+    // contact off. B535 changes only on one branch of his greeting.
+    internal static bool? StationContactState(int radius, int pushOff) => (radius, pushOff) switch
+    {
+        (650, 0) => false,
+        (1, 1) => true,
+        _ => null
+    };
 
     private int CountVisibleChicobos(ushort field, int count, FieldCamera view)
     {
@@ -757,6 +785,25 @@ internal sealed partial class FieldReader
                 continue;
             if ((field, model, entity) == (591, 6, 32) &&
                 (!memory.Byte(CastlePuzzleFlags, out byte puzzleFlags) || (puzzleFlags & 32) != 0)) continue;
+            // Julia is seated beyond locked triangles on Laguna's first
+            // approach. Project only a visible, enabled actor onto reachable
+            // floor within the game's own interaction radius.
+            if ((field, model, entity) == (738, 8, 117) &&
+                memory.Word(StoryProgress, out ushort hotel) && hotel == 228)
+            {
+                if ((actors[offset + 0x160] & 4) != 0 || actors[offset + 0x24B] != 0 ||
+                    !memory.Byte(StoryProgress + (1025 - 256), out byte phase) || phase is not (0 or 2))
+                    continue;
+                int reach = playerRadius + Word(actors, offset + 0x1F8);
+                if (reach <= 0 || reach > 1536) continue;
+                if (!reachable.Contains(triangle))
+                {
+                    if (!TryJuliaApproach(point.Position, player.Position, reach, locks, reachable, out point)) continue;
+                }
+                targets.Add(new FieldTarget(id, "Julia", CueKind.Person, point, 8,
+                    stopAtInteractionRange: true) { CuePoint = ActorPosition(offset) });
+                continue;
+            }
             if (!reachable.Contains(triangle))
             {
                 if ((field, model, entity) == (473, 4, 105) &&
@@ -904,6 +951,18 @@ internal sealed partial class FieldReader
                 continue;
             }
 
+            // Both actors advance their scenes through physical contact.
+            // Their ordinary talk scripts do not advance these objectives.
+            if (actors[offset + 0x249] == 0 && collisionRadius is > 0 and <= 1024 &&
+                (field, model, entity) is (717, 7, 67) or (919, 9, 81) &&
+                memory.Word(StoryProgress, out ushort encounter) &&
+                (field == 717 && encounter == 226 || field == 919 && encounter == 235 &&
+                    StationContactState(Word(actors, offset + 0x1F6), actors[offset + 0x249]) == false))
+            {
+                targets.Add(new FieldTarget(id, field == 717 ? "Kiros" : "Man at the station",
+                    CueKind.Person, point, Math.Max(4, collisionRadius - 16)) { InteractionActor = -1 });
+                continue;
+            }
             string walkUp = (field, model, entity) switch
             {
                 (500, 7, 76) or (504, 5, 27) => "Young boy",
@@ -1787,7 +1846,7 @@ internal sealed partial class FieldReader
         {
             int van = 3 * ActorSize;
             if (ModelShown(van) && Short(actors, van + 0x218) == 4 && actors[van + 0x24B] == 0)
-                AddReachable(405, "Van", CueKind.Object, new FieldPoint(2, -337, -32), 42, ActorPosition(van));
+                AddReachable(405, "Van", CueKind.Object, new FieldPoint(2, -337, -32), 42, ActorPosition(van), 3);
         }
 
         void AddCounter(int id, string name, bool left, FieldPoint approach)
@@ -1967,6 +2026,8 @@ internal sealed partial class FieldReader
                 waypoints = DeepSeaReturnWaypoints(field, player.Position);
             else if (field is 165 or 167 && approach.Position.Z <= 600)
                 waypoints = GardenHallStairWaypoints(player.Position, throughHall: true);
+            else if ((field, destination) == (717, 736))
+                waypoints = HotelBarTurn(player.Position);
             var exit = new FieldTarget(shared == -1 ? 300 + index : shared, label, CueKind.Exit, approach, 6,
                 waypoints: waypoints, gateA: a, gateB: b) { Destination = destination, CuePoint = visibleApproach };
             if (previous >= 0) targets[previous] = exit;
@@ -1983,6 +2044,12 @@ internal sealed partial class FieldReader
         new(835, -110, 0), new(935, -104, 0), new(1040, -100, 0), new(1150, -108, 0),
         new(1280, -115, 0), new(1450, -145, 0), new(1740, -130, 0), new(2020, -105, 0)
     };
+
+    // Leaving Laguna's table on a diagonal catches the corner at (513, -1098).
+    // Clear it on the aisle side before turning toward the lobby stairs.
+    internal static FieldPoint[] HotelBarTurn(FieldPoint player) =>
+        player.X >= 412 && player.Y < -910 && player.Z < 60
+            ? new[] { new FieldPoint(513, -850, 0) } : null;
 
     private static FieldPoint[] DeepSeaReturnWaypoints(int field, FieldPoint player)
     {
@@ -2117,6 +2184,10 @@ internal sealed partial class FieldReader
                 (label, kind) = (stage == 36 ? "Parking lot" : "Garden Hall", CueKind.Exit);
             if (field == 251 && entity == 103 && stage == 145)
                 (label, kind) = ("Second-floor hallway", CueKind.Exit);
+            if (field == 104 && entity == 81 && stage == 205 &&
+                (!memory.Byte(StoryProgress + (643 - 256), out byte boarded) || (boarded & 2) != 0)) continue;
+            if (field == 264 && entity == 115 && stage == 205 &&
+                (!memory.Word(StoryProgress + (592 - 256), out ushort train) || train >= 6)) continue;
             string crossing = StoryNavigation.SceneCrossing(field, entity, stage);
             if (crossing != null) (label, kind) = (crossing, CueKind.Exit);
             if ((field, entity) is (188, 70 or 78 or 86) or (166, 70 or 78) or (700, 52) or (502, 42) or (499, 135) or
@@ -2432,6 +2503,7 @@ internal sealed partial class FieldReader
             // Approach the intended crossing from the western side of each line.
             FieldPoint[] waypoints = (field, entity) switch
             {
+                (717, 178) when nextField == 736 => HotelBarTurn(player.Position),
                 (125, 93) => BalambHotelStreetWaypoints(player.Position, obstacles, towardHarbor: true),
                 (303, 52) when player.Position.X >= 1180 && player.Position.Y >= -360 =>
                     new[] { new FieldPoint(1132, -190, 0) },
@@ -2851,6 +2923,23 @@ internal sealed partial class FieldReader
         if (next < 74 || next >= 1024) return false;
         destination = (ushort)next;
         return true;
+    }
+
+    private bool TryJuliaApproach(FieldPoint actor, FieldPoint player, int reach, byte[] locks,
+        ISet<int> reachable, out MeshLocation stance)
+    {
+        // Prefer floor on Laguna's side, then try the rest of the chair.
+        double bearing = Math.Atan2(player.Y - actor.Y, player.X - actor.X);
+        for (int radius = 24; radius + 12 < reach; radius += 12)
+            for (int i = 0; i < 16; i++)
+            {
+                double angle = bearing + i * Math.PI / 8;
+                var p = new FieldPoint(actor.X + radius * Math.Cos(angle), actor.Y + radius * Math.Sin(angle), actor.Z);
+                if (currentMesh.TryLocate(p, locks, reachable, out stance, 96) &&
+                    actor.Distance(stance.Position) + 12 < reach) return true;
+            }
+        stance = default;
+        return false;
     }
 
     private bool TryExitApproach(FieldPoint a, FieldPoint b, MeshLocation player, byte[] locks,
