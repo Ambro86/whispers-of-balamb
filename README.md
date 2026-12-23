@@ -1,12 +1,12 @@
 # Whispers of Balamb
 
-Version 0.1.234 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows and Linux through Steam Proton. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.235 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows and Linux through Steam Proton. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.234/WhispersOfBalamb-v0.1.234-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.234) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.235/WhispersOfBalamb-v0.1.235-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.235) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
-On Linux, follow the [Proton and Linda setup instructions](https://github.com/buu420/whispers-of-balamb/blob/v0.1.234/LINUX.md#install).
+On Linux, follow the [Proton and Linda setup instructions](https://github.com/buu420/whispers-of-balamb/blob/v0.1.235/LINUX.md#install).
 
 On Windows, close the game and its launcher. The game needs the [Windows x86 .NET 9 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) and the launcher needs .NET Framework 4.8. Choose **x86** even on a 64-bit PC. No separate installation of Reloaded II, Prism or narration is necessary.
 
@@ -28,10 +28,10 @@ Install through Accessibility Mod Manager for Linux 2.0.20 or newer. It selects 
 
 1. Start the game once from Steam and quit, so Proton creates its prefix. Close Steam if the manager asks.
 2. Set up Linda's services in the game's prefix once: `linda --setup-wine --wine-prefix "<Steam library>/steamapps/compatdata/1026680/pfx"`.
-3. In Steam, add Linda's variables in front of `%command%` in the game's launch options (see [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.234/LINUX.md)). The manager keeps them when it adds its own launch text.
+3. In Steam, add Linda's variables in front of `%command%` in the game's launch options (see [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.235/LINUX.md)). The manager keeps them when it adds its own launch text.
 4. In the manager, enable the buu420 catalog and Beta releases, find **Whispers of Balamb (Beta)** and choose Install. Start Linda, then the game from Steam.
 
-The manager removes the mod and its launch text when you uninstall. The original launcher is never changed. Requirements and what has been tested are in [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.234/LINUX.md).
+The manager removes the mod and its launch text when you uninstall. The original launcher is never changed. Requirements and what has been tested are in [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.235/LINUX.md).
 
 Setup checks the original game and launcher and stops on conflicting files. If another mod owns dinput8.dll, keep a backup and resolve the conflict first. The Japanese executable and the non-remastered PC edition are unsupported.
 
@@ -72,6 +72,12 @@ Use **Delete** or **LT + A / L2 + Cross** for the beacon. On foot, **Shift + Del
 On the **world map**, browse reachable destinations in all directions. Fixed entrances can stay in the list beyond the loaded terrain. The mod reads the world mesh from your installed game and checks the current story and travel mode. Outside Balamb Garden before the exam, choose **Story**, then press **Page Down** or hold **LT / L2** and press **D-pad Down** to find **Fire Cavern**. You can turn or zoom the camera without losing your selection. Nearby sounds stay local. Close the full-screen map to resume browsing. After a battle, select the destination again and restart auto-walk.
 
 In the first Fire Cavern room, select **Deeper into the cavern** in Story. Use **Exits** to find the way back. Battles and conversations can interrupt your walk. When movement returns, select the route again and restart guidance.
+
+When two exits share a name, listen for a number after the destination. The numbers follow the exits in the room even when the nearest one changes. An exit with no confirmed name is still called **Exit** followed by a number.
+
+For a moving person, the beacon follows their current position while you steer. Auto-walk adjusts its route to catch up. If the running boy leaves between laps in Garden, guidance pauses until he returns. When you hear the card prompt, press the game's card button yourself. Manual input or the usual stop command cancels auto-walk, including during a pause.
+
+After the Dollet exam, follow **Story** to Seifer and then take the elevator to the second floor. Enter the second-floor hallway and wait there for the results. Talking to Zell is optional. After dismissal, you can speak to Cid before returning to the classroom hallway.
 
 After the Fire Cavern, go back to **Balamb Garden**. When Quistis asks you to change, use **Story** at each crossing. Follow **Garden entrance** through reception and Garden Hall toward the dormitory. In **Squall's room**, walk to **Bed**, confirm and choose **Get changed**. Follow Story back through **Dormitory common room** and **Dormitory exit** to the lobby scene.
 

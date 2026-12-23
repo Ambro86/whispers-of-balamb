@@ -1,5 +1,15 @@
 {
   "speech": {
+    "Cafeteria tables": "食堂のテーブル",
+    "Cafeteria exit": "食堂の出口",
+    "Elevator hallway": "エレベーター前の廊下",
+    "Wait here for the SeeD exam results": "ここでSeeD試験の結果発表を待ってください",
+    "Wait there for the SeeD exam results": "そこでSeeD試験の結果発表を待ってください",
+    "Return to the classroom hallway": "教室前の廊下に戻ってください",
+    "You can speak to Cid before leaving": "出る前にシドと話せます",
+    "Waiting for the running boy to return": "走っている少年が戻るのを待っています",
+    "Get ready to press the card button": "カードゲームのボタンを押す準備をしてください",
+    "Card now": "今、カード",
     "Your hand": "自分の手札",
     "Cards on the board": "盤上のカード",
     "You played it": "自分が出したカードです",

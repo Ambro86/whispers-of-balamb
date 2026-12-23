@@ -45,6 +45,7 @@ internal sealed class GameNavigation
     private readonly Action<string> log;
     private readonly NavigationPad pad;
     private AutoWalk walking;
+    private ActorFollow follow;
     private long steerDue;
     private readonly Dictionary<int, long> due = new();
     private readonly HashSet<CueKind> logged = new();
@@ -376,6 +377,7 @@ internal sealed class GameNavigation
         guiding = false;
         routeBlocked = false;
         selected = -1;
+        follow = null;
         audio.Clear();
         due.Clear();
         logged.Clear();
@@ -395,12 +397,13 @@ internal sealed class GameNavigation
         if (selected < 0) return null;
         if (group == RegionGroup)
             return region?.Id == selected && frame.Terrain?.RegionMode == regionMode ? region : null;
-        if (group == StoryGroup)
-            return selectedStory == frame.StoryProgress
+        var current = group == StoryGroup
+            ? selectedStory == frame.StoryProgress
                 ? StoryNavigation.Targets(frame, selected).Find(t => t.Id == selected && t.Script == selectedScript)
-                : null;
-        return frame.Targets.Find(t => t.Id == selected) ??
-            (frame.ContinuedBeacon?.Id == selected ? frame.ContinuedBeacon : null);
+                : null
+            : frame.Targets.Find(t => t.Id == selected) ??
+                (frame.ContinuedBeacon?.Id == selected ? frame.ContinuedBeacon : null);
+        return current != null && follow != null && !follow.Matches(frame, current) ? null : current;
     }
 
     private void Select(FieldSnapshot frame, FieldTarget target)
@@ -410,6 +413,8 @@ internal sealed class GameNavigation
         selected = target.Id;
         selectedStory = frame.StoryProgress;
         selectedScript = target.Script;
+        follow = target.Kind == CueKind.Person && target.ActorModel >= 0 && target.Script >= 0
+            ? new ActorFollow(frame, target) : null;
     }
 
     internal static List<FieldTarget> Browse(FieldSnapshot frame, int category)
@@ -515,7 +520,7 @@ internal sealed class GameNavigation
         }
 
         if (selected >= 0 && (action == NavigationAction.Guide || group == StoryGroup && action == NavigationAction.Toggle)
-            && (group is StoryGroup or RegionGroup ? SelectedTarget(frame) == null : !frame.Targets.Exists(t => t.Id == selected)))
+            && (group is StoryGroup or RegionGroup || follow != null ? SelectedTarget(frame) == null : !frame.Targets.Exists(t => t.Id == selected)))
         {
             if (group != StoryGroup && guiding && frame.ContinuedBeacon?.Id == selected)
             {
@@ -577,7 +582,9 @@ internal sealed class GameNavigation
             routeBlocked = false;
             beaconDue = 0;
             lastTurn = null;
-            Speak("Beacon on. " + frame.SpokenLabel(target) + ".");
+            Speak("Beacon on. " + frame.SpokenLabel(target) + "." +
+                (ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel)
+                    ? " Get ready to press the card button." : ""));
             return;
         }
 
@@ -676,12 +683,36 @@ internal sealed class GameNavigation
         FieldTarget target = SelectedTarget(frame);
         if (target == null)
         {
+            bool paused = follow?.Paused == true;
+            if (follow != null && follow.CanPause(frame, now))
+            {
+                if (!paused)
+                {
+                    audio.Stop(BeaconVoice);
+                    if (frame.HiddenRunner == selected) Speak("Waiting for the running boy to return.");
+                }
+                // Zero input still checks for manual takeover. Discard the
+                // old motion sample before the runner appears at a new start.
+                if (walking != null && pad.Drive(frame.Id, 0) != 1)
+                {
+                    EndWalk();
+                    Speak("Auto-walk stopped.");
+                }
+                return;
+            }
             EndWalk();
             guiding = false;
             selected = -1;
             audio.Stop(BeaconVoice);
             Speak("Target unavailable.");
             return;
+        }
+
+        if (follow?.Paused == true)
+        {
+            follow.Resume();
+            walking?.ResumePursuit();
+            beaconDue = steerDue = 0;
         }
 
         if (group == RegionGroup && frame.Terrain.InRegion(frame.Player.Position, selected))
@@ -708,8 +739,10 @@ internal sealed class GameNavigation
             }
             return;
         }
+        var destination = walking != null && follow != null
+            ? walking.Intercept(frame, target, now) : target.Location;
         var route = frame.Terrain == null
-            ? frame.Mesh.FindRoute(frame.Player, target.Location, frame.Locks, frame.Reachable, target.Waypoints)
+            ? frame.Mesh.FindRoute(frame.Player, destination, frame.Locks, frame.Reachable, target.Waypoints)
             : (group == RegionGroup ? frame.Terrain.ForRegions() : frame.Terrain).FindRoute(frame.Player.Position, target);
         if (route == null)
         {
@@ -721,7 +754,7 @@ internal sealed class GameNavigation
         }
 
         if (frame.Terrain == null)
-            route = frame.Mesh.Detour(frame.Player, target.Location, route, frame.Locks,
+            route = frame.Mesh.Detour(frame.Player, destination, route, frame.Locks,
                 frame.Reachable, frame.Obstacles, target.Id);
         if (route == null)
         {
@@ -755,7 +788,10 @@ internal sealed class GameNavigation
             start = waypoint;
         }
         double remaining = Math.Max(0, distance - (target.StopAtInteractionRange ? 0 : target.InteractionDistance));
-        if (remaining <= (walking != null && target.InteractionDistance < 24 ? 14 : 3) && target.Kind != CueKind.Exit)
+        // A predicted waypoint is never an arrival. For a moving actor
+        // require the live facing/range check at the top of this method.
+        if (walking?.Pursuing != true && !ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel) &&
+            remaining <= (walking != null && target.InteractionDistance < 24 ? 14 : 3) && target.Kind != CueKind.Exit)
         {
             Arrive(frame, target);
             return;

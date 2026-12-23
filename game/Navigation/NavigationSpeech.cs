@@ -20,6 +20,11 @@ internal static class NavigationSpeech
         string action = (frame.Id, frame.StoryProgress, target.Label) switch
         {
             (-2, _, _) when target.Id >= 10000 => "Stopping on arrival.",
+            _ when ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel) =>
+                "Get ready to press the card button.",
+            (137, 142, "Second-floor hallway" or "Classroom hallway") => "Wait there for the SeeD exam results.",
+            (137, 145, "Second-floor hallway" or "Classroom hallway") => "Return to the classroom hallway.",
+            (251, 145, "Headmaster Cid") => "You can speak to Cid before leaving.",
             (243, 145, _) when target.Destination == 241 && frame.DormitoryCostume is 0 or 1 =>
                 "Change into your SeeD uniform at the bed.",
             (330, 81, "Scout behind the cars") => "Check the upper right of Central Square.",
@@ -48,6 +53,8 @@ internal static class NavigationSpeech
         if (!target.CanConfirm || target.Kind == CueKind.Exit || target.Label == "Save point" ||
             (frame.Id == 330 && target.Script == 48) ||
             target.Label.Contains("Confirm", System.StringComparison.OrdinalIgnoreCase)) return text;
+        if (target.Kind == CueKind.Person && ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel))
+            return "Card now. " + frame.SpokenLabel(target) + ".";
         return text + (target.Kind == CueKind.Person ? " Press Confirm to talk." : " Press Confirm.");
     }
 }

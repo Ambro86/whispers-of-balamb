@@ -18,6 +18,63 @@ internal sealed class AutoWalk
     private FieldPoint? lastStep;
     private long stillSince;
     private long? obstruction;
+    private FieldPoint? sample, progressPlayer, progressActor;
+    private long sampleAt, movedAt;
+    internal bool Pursuing { get; private set; }
+
+    internal void ResumePursuit()
+    {
+        sample = progressPlayer = progressActor = null;
+        Pursuing = false;
+        bestDistance = double.PositiveInfinity;
+        obstruction = null;
+    }
+
+    // Lead only on a clear stretch of floor. The beacon always uses the
+    // actual actor, as do the native facing, reach and best-match checks.
+    internal MeshLocation Intercept(FieldSnapshot frame, FieldTarget target, long now)
+    {
+        var live = target.Location;
+        if (target.Kind != CueKind.Person || target.Waypoints != null || target.StopAtInteractionRange)
+            return live;
+        var point = live.Position;
+        long elapsed = now - sampleAt;
+        if (sample == null || elapsed > 350)
+        {
+            sample = point;
+            sampleAt = now;
+            Pursuing = false;
+            return live;
+        }
+        var prior = sample.Value;
+        double moved = prior.PlanarDistance(point);
+        if (elapsed >= 60)
+        {
+            sample = point;
+            sampleAt = now;
+        }
+        if (moved > 4 && moved <= 480)
+        {
+            Pursuing = true;
+            movedAt = now;
+        }
+        else if (now - movedAt > 350) Pursuing = false;
+        double gap = frame.Player.Position.PlanarDistance(point);
+        if (!Pursuing || elapsed < 20 || moved <= 4 || moved > 480 ||
+            gap < target.InteractionDistance + 150 || frame.Mesh == null) return live;
+        double lead = Math.Min(Math.Min(200, gap * 0.3), moved * 210 / elapsed);
+        var ahead = FieldPoint.Between(prior, point, 1 + lead / moved);
+        if (!frame.Mesh.TryLocate(ahead, frame.Locks, frame.Reachable, out var floor, 48) ||
+            !frame.Mesh.Traversable(live, floor, frame.Locks) ||
+            !frame.Mesh.Traversable(frame.Player, floor, frame.Locks)) return live;
+        foreach (var gate in frame.Targets)
+            if (gate.Kind == CueKind.Exit && (gate.Location.Position.PlanarDistance(ahead) < 160 ||
+                gate.GateA is FieldPoint a && gate.GateB is FieldPoint b &&
+                FieldPoint.ClosestOnLine(a, b, ahead).PlanarDistance(ahead) < 160)) return live;
+        foreach (var body in frame.Obstacles)
+            if (body.Id != target.Id && body.Blocks(frame.Player.Position, floor.Position)) return live;
+        return floor;
+    }
     internal bool ApproachingStreetPause { get; private set; }
 
     // A stationary pedestrian can move away. Keep the selection, but only
@@ -139,8 +196,14 @@ internal sealed class AutoWalk
             if (now >= crossingUntil || player.PlanarDistance(crossingStart) >= crossingLimit) return 0;
             return crossingDirection;
         }
-        if (distance + 20 < bestDistance)
+        // The gap can stay constant on a chase. Progress requires both
+        // actors to move. A runner alone cannot keep a stuck walk alive.
+        if (distance + 20 < bestDistance || target.Kind == CueKind.Person &&
+            progressPlayer is FieldPoint origin && player.PlanarDistance(origin) > 40 &&
+            progressActor is FieldPoint previous && target.Location.Position.PlanarDistance(previous) > 40)
         {
+            progressPlayer = player;
+            progressActor = target.Location.Position;
             bestDistance = distance;
             progressAt = now;
         }

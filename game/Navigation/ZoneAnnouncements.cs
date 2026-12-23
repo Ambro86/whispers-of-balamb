@@ -18,8 +18,14 @@ internal sealed class ZoneAnnouncements
         waiting = false;
     }
 
-    internal static string WaitHint(int field, int story) =>
-        field == 330 && story == 83 ? "Wait in Central Square for the patrol." : null;
+    internal static string WaitHint(int field, int story) => (field, story) switch
+    {
+        // bg2f_4 director 77 starts the roll call on its own timer. Talking
+        // to the pacing Zell is optional and never advances the timer.
+        (141, 142) => "Wait here for the SeeD exam results.",
+        (330, 83) => "Wait in Central Square for the patrol.",
+        _ => null
+    };
 
     // The exam departure is acted out in two fields. Neither starts a movie clock.
     internal static string Departure(int field, int story) => (field, story) switch

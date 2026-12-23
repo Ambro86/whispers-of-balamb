@@ -16,6 +16,7 @@ internal static class StoryNavigation
         (139, 112, 16 or 17 or 19) => "Continue along the hallway",
         (159, 81, >= 16 and <= 30) => "Meet Quistis at the gate",
         (159, 89, 135) => "Continue through the gate",
+        (165, 155, 135) => "Garden Hall",
         (136, 37, >= 16 and < 20) => "Follow the path up to the cavern",
         (135, 36, 22 or 23) => "Continue along the cavern trail",
         (130, 44, >= 23 and < 28) => "Approach the center of the chamber",
@@ -68,10 +69,13 @@ internal static class StoryNavigation
         {
             if (t.StoryOnly && t.Kind == CueKind.Exit && SceneCrossing(field, t.Script, story) is string crossing)
             {
+                // Script 155 is the south edge of the directory scene.
+                // After leaving through the east side it is behind us.
+                if (field == 165 && story == 135 && frame.Player.Position.Y > -9000) continue;
                 if (crossing == t.Label) result.Add(t);
                 continue;
             }
-            if (Interaction(field, story, t))
+            if (Interaction(field, story, t) && !(field == 251 && story == 145 && frame.CidGiftReceived))
             {
                 result.Add(t);
                 continue;
@@ -90,6 +94,7 @@ internal static class StoryNavigation
         // on the landing, before the encounter advances the story counter.
         if (exit != null)
         {
+            if (story == 135 && field is 159 or 165 && result.Exists(t => t.StoryOnly)) return result;
             if (field == 315 && story == 65) result.RemoveAll(t => t.Label == "Stairway");
             result.Add(exit);
         }
@@ -138,7 +143,9 @@ internal static class StoryNavigation
             33 => f is 231 or 241 or 242 or 243 ? 241 : 240,
             34 => f is 237 or 240 or 238 ? 228 : f is 241 or 242 or 243 ? 231 : 175,
             36 or 38 => 220,
-            135 => 170, 140 or 142 => 139, 145 => 232,
+            // The 2F classroom crossing goes to bg2f_4 instead of the
+            // ordinary classroom corridor while results are pending and after dismissal.
+            135 => 170, 140 or 142 or 145 => 141,
             150 => 221, 170 => 214, 175 => 231, 177 => 246, 180 => 245,
             195 => 162, 205 => 159,
             482 or 483 or 490 => 162, 494 or 498 => 176,
@@ -202,7 +209,8 @@ internal static class StoryNavigation
         (312, 122) => t.Label == "Lift down",
         (339, >= 122 and < 135) => t.Script == 22,
         (170, 135) => t.Label == "Seifer",
-        (251, 142 or 145 or 518) => t.Label == "Headmaster Cid",
+        (251, 142 or 518) => t.Label == "Headmaster Cid",
+        (251, 145) => t.Script == 76 && t.Label == "Headmaster Cid",
         (162, 195) => t.Label == "Headmaster Cid",
         (104, 205) => t.Label == "Station Staff",
         (265, 205) => t.Label == "Zell",
@@ -258,11 +266,11 @@ internal static class StoryNavigation
         (159, >= 16 and < 28) or (136, 30) or (106, 135) or (159, 205) => t.Label == "World map",
         (129, >= 16 and < 21) => false,
         (159, 30) => t.Destination == 160,
-        // After Quistis leaves, the shortest static route to the dorms
-        // doubles back through the vehicle-only parking lot at the gate.
-        // Walk through reception instead, using only live, reachable exits.
-        (>= 159 and <= 162, 33 or 34) => t.Destination == f + 1,
-        (163, 33 or 34) => t.Destination is 165 or 167 || t.Script == 87,
+        // The static shortcut through the parking lot is vehicle-only.
+        // On foot both returns go through reception. During the exam return
+        // the gate scene takes precedence until its trigger disappears.
+        (>= 159 and <= 162, 33 or 34 or 135) => t.Destination == f + 1,
+        (163, 33 or 34 or 135) => t.Destination is 165 or 167 || t.Script == 87,
         (165 or 167, 33) => t.Destination is 168 or 170 or 171,
         (174, 33) => t.Script == 124 || t.Destination is 228 or 231 || t.Label == "Dormitory corridor",
         (228 or 231, 33) => t.Label is "Dormitory entrance" or "Dormitory" || t.Destination is 237 or 243,
@@ -270,6 +278,13 @@ internal static class StoryNavigation
         // In uniform, the north hall script takes over from the ordinary
         // return gateway and leads directly to the first-floor assembly.
         (228 or 231, 34) => t.Script is 89 or 55 || t.Destination is 174 or 175,
+        // All three lead to 165. Script 101 returns to the south side
+        // and loops back into the briefing. Script 109 exits by the library.
+        (175, 135) => t.Script == 109,
+        (170, 140 or 142) => t.Script == 147 || t.Destination == 165 || t.Id == 400 && t.Label == "Garden Hall",
+        (165, 140 or 142) => t.Destination == 172,
+        (137, 142 or 145) => t.Script == 97 || t.Destination == 141 || t.Id == 400 && t.Label == "Second-floor hallway",
+        (251, 145) => t.Script == 103 || t.Destination == 137,
         (175, 36) => t.Label == "Parking lot" || t.Destination == 220,
         (123, 40) => t.Label == "Board the vessel",
         (120, 40) => t.Label == "Pier",

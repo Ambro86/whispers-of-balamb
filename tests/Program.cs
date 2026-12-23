@@ -11,6 +11,7 @@ GunbladeChecks.Run(Check);
 RankChecks.Run(Check);
 AutoWalkChecks.Run(Check);
 StoryChecks.Run(Check);
+CeremonyChecks.Run(Check);
 WorldChecks.Run(Check);
 LanguageChecks.Run(Check);
 BattlePartyChecks.Run(Check);

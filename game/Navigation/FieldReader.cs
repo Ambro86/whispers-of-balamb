@@ -18,6 +18,7 @@ internal sealed class FieldTarget
     internal readonly double ProximityRadius;
     internal readonly FieldPoint? GateA, GateB;
     internal int InteractionActor = -1;
+    internal int ActorModel = -1;
     internal bool CanConfirm;
     internal int Script = -1;
     internal int Destination = -1;
@@ -57,6 +58,10 @@ internal sealed class FieldSnapshot
     internal List<FieldTarget> Targets;
     internal int StoryProgress = -1;
     internal int DormitoryCostume = -1;
+    internal bool CidGiftReceived;
+    // A hidden runner never enters Targets. Only an existing selection can
+    // use this identity to pause between laps without steering or pinging.
+    internal int HiddenRunner = -1;
     internal FieldCamera Camera;
     internal FieldTarget ContinuedBeacon;
     internal WorldTerrain Terrain;
@@ -78,10 +83,24 @@ internal sealed class FieldSnapshot
             target.Kind == CueKind.Exit && Player.Position.PlanarDistance(target.Location.Position) < GameNavigation.NearRadius ||
             Camera.Contains(target.CuePoint ?? target.Location.Position));
 
-    // Disambiguate repeated roles only when they are spoken. Projection uses
-    // the same snapshot as visibility, never the order of the actor slots.
+    // Labels used for route decisions stay unchanged. Number the final list
+    // of distinct, reachable crossings by native identity, never by distance.
     internal string SpokenLabel(FieldTarget target)
     {
+        if (target.Kind == CueKind.Exit && !target.StoryOnly && Id != -2 && Targets != null)
+        {
+            int ordinal = 1;
+            bool repeated = false;
+            foreach (var other in Targets)
+            {
+                if (other.Id == target.Id || other.Kind != CueKind.Exit || other.StoryOnly ||
+                    !string.Equals(other.Label, target.Label, StringComparison.OrdinalIgnoreCase)) continue;
+                repeated = true;
+                if (other.Id < target.Id) ordinal++;
+            }
+            if (target.Label == "Exit") return "Exit " + ordinal;
+            return repeated ? target.Label + ", " + ordinal : target.Label;
+        }
         if (target.Kind != CueKind.Person ||
             !Camera.TryProject(target.Location.Position, out double x, out double y)) return target.Label;
         int left = 0, right = 0, above = 0, below = 0;
@@ -332,7 +351,20 @@ internal sealed partial class FieldReader
         AddPeople(field, playerIndex, count, player, view, locks, reachable, targets, obstacles);
         foreach (FieldTarget actor in targets)
             if (actor.Id >= 100 && actor.Id < 100 + count)
-                actor.Script = Word(actors, (actor.Id - 100) * ActorSize + 0x178);
+            {
+                int offset = (actor.Id - 100) * ActorSize;
+                actor.Script = Word(actors, offset + 0x178);
+                actor.ActorModel = Short(actors, offset + 0x218);
+            }
+        int hiddenRunner = -1;
+        if (field is 165 or 167 or 174)
+            for (int index = 0; index < count; index++)
+            {
+                int offset = index * ActorSize;
+                if (index != playerIndex && (actors[offset + 0x160] & 8) != 0 &&
+                    ActorFollow.CardRunner(field, Word(actors, offset + 0x178), Short(actors, offset + 0x218)))
+                    hiddenRunner = 100 + index;
+            }
         FieldPoint? machine = null;
         bool machineJump = false;
         int impact = 0;
@@ -366,6 +398,10 @@ internal sealed partial class FieldReader
             AddExits(field, count, player, locks, reachable, obstacles, targets, stage);
         AddScriptedTargets(field, count, player.Position, view, locks, reachable, targets);
         AddScriptedLines(field, count, player, locks, reachable, obstacles, targets, stage);
+        // At dismissal the active line takes over before the ordinary
+        // office gateway. Do not offer a second way out behind that line.
+        if (field == 251 && stage == 145 && targets.Exists(t => t.Kind == CueKind.Exit && t.Script == 103))
+            targets.RemoveAll(t => t.Kind == CueKind.Exit && t.Destination == 249);
         // bgryo1_5 script 53 changes Squall's outfit and reloads the same
         // field without advancing story 145. In bgryo1_7 script 63 the
         // corridor only sends Squall back until he is in his SeeD uniform.
@@ -398,6 +434,10 @@ internal sealed partial class FieldReader
             Id = field,
             Camera = view,
             DormitoryCostume = costume,
+            HiddenRunner = hiddenRunner,
+            // bgsido_2, Cid's interaction 78 sets B460 bit zero after the presentation.
+            CidGiftReceived = field == 251 && stage == 145 &&
+                memory.Byte(StoryProgress + (460 - 256), out byte gift) && (gift & 1) != 0,
             StoryProgress = haveProgress && memory.Word(StoryProgress, out ushort current) && current == progress
                 ? progress : -1,
             Name = Encoding.ASCII.GetString(inf, 0, end < 0 ? 9 : end),
@@ -1425,8 +1465,9 @@ internal sealed partial class FieldReader
             168 when IsLineActive(2) => ("Garden lobby", CueKind.Exit, new FieldPoint(-2530, -5417, 582)),
             170 when IsLineActive(5) => ("Garden Hall", CueKind.Exit, new FieldPoint(2773, -5308, 566)),
             172 when IsLineActive(0) => ("Elevator doors", CueKind.Exit, new FieldPoint(0, -2638, 1344)),
-            175 when IsLineActive(0) => (memory.Word(StoryProgress, out ushort briefing) && briefing == 36
-                ? "Parking lot" : "Front gate", CueKind.Exit, new FieldPoint(272, -9165, 567)),
+            175 when IsLineActive(0) => (LoadedStory() switch
+                { 36 => "Parking lot", 135 => "Garden Hall", _ => "Front gate" },
+                CueKind.Exit, new FieldPoint(272, -9165, 567)),
             224 when IsLineActive(0) => ("Cafeteria entrance", CueKind.Exit, new FieldPoint(-3230, 0, -256)),
             228 when IsLineActive(1) => ("Dormitory entrance", CueKind.Exit, new FieldPoint(3765, 0, -23)),
             237 when IsLineActive(1) => ("Dormitory exit", CueKind.Exit, new FieldPoint(302, 5, 0)),
@@ -1805,6 +1846,8 @@ internal sealed partial class FieldReader
         {
             if (!currentMesh.TryLocate(location, locks, reachable, out MeshLocation onMesh)) return;
             var target = new FieldTarget(id, name, targetKind, onMesh, distance) { CuePoint = visible };
+            if (id == 400 && targetKind == CueKind.Exit)
+                target.Script = field switch { 137 => 97, 170 => 147, 172 => 91, 175 => 101, 224 => 70, _ => -1 };
             if (interaction >= 0) target.InteractionActor = interaction;
             targets.Add(target);
         }
@@ -1820,7 +1863,6 @@ internal sealed partial class FieldReader
     private void AddExits(ushort field, int actorCount, MeshLocation player, byte[] locks, ISet<int> reachable,
         List<FieldObstacle> obstacles, List<FieldTarget> targets, int stage)
     {
-        int visibleExits = 0;
         for (int index = 0; index < 12; index++)
         {
             int offset = 100 + 32 * index;
@@ -1881,7 +1923,7 @@ internal sealed partial class FieldReader
             if (previous >= 0 && player.Position.Distance(approach.Position) >=
                 player.Position.Distance(targets[previous].Location.Position)) continue;
 
-            string label = GatewayName(field, destination, index) ?? "Exit " + ++visibleExits;
+            string label = GatewayName(field, destination, index) ?? "Exit";
             FieldPoint[] waypoints = null;
             // Follow the catwalk behind the guard before turning into the launcher doorway.
             if (field == 781 && destination == 777 && player.Position.X < 55 && player.Position.Y < 10 &&
@@ -2028,7 +2070,6 @@ internal sealed partial class FieldReader
             !memory.Dword(FieldScriptEntries, out uint entries) || !memory.Dword(FieldScriptInstructions, out uint code) ||
             entries < 0x00400000 || code <= entries || code - entries > 0x10000) return;
 
-        int visibleExits = targets.Count(target => target.Kind == CueKind.Exit);
         ushort story = 0;
         byte sewerState = byte.MaxValue;
         bool glassAvailable = false;
@@ -2068,6 +2109,14 @@ internal sealed partial class FieldReader
                 (label, kind) = GardenLine(field, entity);
             // Walking across these active lines starts the scene. They are not
             // ordinary exits and should never add an ambient doorway sound.
+            // These lines have a fixed, reachable landmark for the same trigger.
+            // Keep its ID even as the nearest point along the line slides.
+            if ((field, entity) is (137, 97) or (170, 147) or (172, 91) or (175, 101) or (224, 70) &&
+                targets.Exists(t => t.Id == 400 && t.Kind == CueKind.Exit)) continue;
+            if (field == 175 && entity is 101 or 109 or 118 && stage is 36 or 135)
+                (label, kind) = (stage == 36 ? "Parking lot" : "Garden Hall", CueKind.Exit);
+            if (field == 251 && entity == 103 && stage == 145)
+                (label, kind) = ("Second-floor hallway", CueKind.Exit);
             string crossing = StoryNavigation.SceneCrossing(field, entity, stage);
             if (crossing != null) (label, kind) = (crossing, CueKind.Exit);
             if ((field, entity) is (188, 70 or 78 or 86) or (166, 70 or 78) or (700, 52) or (502, 42) or (499, 135) or
@@ -2393,7 +2442,7 @@ internal sealed partial class FieldReader
             };
             bool courtPath = (field, entity) is (883, 63 or 71);
             int id = courtPath ? 500 : 500 + (int)index;
-            var target = new FieldTarget(id, label ?? "Exit " + ++visibleExits, kind, approach, distance,
+            var target = new FieldTarget(id, label ?? "Exit", kind, approach, distance,
                 waypoints: waypoints, gateA: a, gateB: b) { Script = entity, Destination = nextField, StoryOnly = storyOnly, CuePoint = visibleApproach };
             int previous = courtPath ? targets.FindIndex(item => item.Id == id) : -1;
             if (previous < 0) targets.Add(target);
@@ -2421,6 +2470,7 @@ internal sealed partial class FieldReader
         (145, 194) or (146, 67) or (147, 131) => ("Library exit", CueKind.Exit),
         (145, 210 or 218) or (147, 147 or 155) => ("Back of the library", CueKind.Exit),
         (150, 156 or 164) => ("Library reading room", CueKind.Exit),
+        (154, 213) => ("Cafeteria exit", CueKind.Exit),
         (167, 89) => ("Main hall walkway", CueKind.Exit),
         (167, 97 or 105) => ("Directory walkway", CueKind.Exit),
         (168, 96) or (170, 147) or (171, 94) => ("Main hall", CueKind.Exit),
@@ -2885,7 +2935,7 @@ internal sealed partial class FieldReader
         _ => null
     };
 
-    private static string ExitName(ushort field, ushort destination) => (field, destination) switch
+    internal static string ExitName(ushort field, ushort destination) => (field, destination) switch
     {
         (598 or 969, 40) => "Portal to Wilburn Hill, Galbadia",
         (598 or 969, 41) => "Portal to Serengetti Plains, Centra",
@@ -2909,13 +2959,20 @@ internal sealed partial class FieldReader
         (295, 294) or (296, 295) or (297, 296) or (298, 297) or (299, 298) => "Back up through the ruins",
         (>= 556 and <= 595, >= 556 and <= 595) => CastleRoomName(destination),
         (_, < 72) => "World map",
+        (102, 125) => "Street to the hotel",
+        (104, 127) or (105, 128) => "Station approach",
+        (106, 102) or (107, 103) or (127, 102) => "Town square",
+        (111, 109) => "Hotel lobby",
+        (114, 116) => "Zell's room",
+        (114, 118) => "Back room",
+        (116 or 118, 114) => "Dincht hallway",
         (102, 106) or (103, 107) => "Town gate",
         (102, 112) => "House",
         (102, 114) => "Dincht residence",
         (103, 113) => "Dincht residence, ground floor",
         (103, 115) => "Dincht residence, upper floor",
         (103, 126) => "Street to the hotel",
-        (103, 128) or (105, 128) => "Station approach",
+        (103, 128) => "Station approach",
         (102, 127) => "Train station",
         (108, 110) or (109, 111) => "Guest room",
         (108, 125) => "Uphill street",
@@ -2971,6 +3028,12 @@ internal sealed partial class FieldReader
         (885 or 887, 886) => "Courtyard",
         (885 or 889, 888) => "Classroom corridor",
         (888, 889) => "Classroom console",
+        (154, 156) or (155, 157) => "Cafeteria tables",
+        (156, 154) or (157, 155) => "Cafeteria entrance",
+        (155, 224) => "Cafeteria corridor",
+        (224 or 225, 174) => "Garden Hall",
+        (225, 220) => "Parking lot",
+        (251, 249) => "Elevator hallway",
         (159, 160) => "Garden entrance",
         (160, 159) => "Front gate",
         (160, 161) => "Walkway to reception",
@@ -3048,6 +3111,11 @@ internal sealed partial class FieldReader
         (274, 275) or (275, 274) => "Lit tunnel",
         (308, 310) => "Communication Tower",
         (308, 326) => "Mountain path",
+        (309, 307) => "Tower entrance",
+        (315, 339) => "Beach",
+        (322, 328) => "Mountain path",
+        (330, 321) => "Mountain bridge",
+        (330, 344) => "Downhill street",
         (321, 322) => "Mountain path",
         (322, 321) => "Bridge",
         (323 or 324, 328) => "Upper stairway",
