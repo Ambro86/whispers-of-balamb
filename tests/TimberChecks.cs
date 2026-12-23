@@ -76,6 +76,21 @@ internal static class TimberChecks
             hotel.JuliaStep=phase;
             check(Next(hotel)==(phase is 0 or 2 ? julia : null),"Julia at the two playable conversation breaks");
         }
+        // From the second conversation in the copied save, the former
+        // marker said reached at (-11,205). Confirm only worked a step later.
+        hotel.JuliaStep=2;
+        hotel.Player=new MeshLocation(new FieldPoint(-11,205,0),51);
+        hotel.FieldYaw=128;
+        julia.ActorModel=8;
+        julia.CuePoint=new FieldPoint(84,301,0);
+        var chair=GameNavigation.JuliaFinalStep(hotel,julia,10);
+        check(chair.HasValue && new AutoWalk().Step(hotel,julia,new[]{chair.Value},10,410)==9,
+            "Step up and right at the second chair when Confirm is still out of range");
+        check(GameNavigation.JuliaFinalStep(hotel,julia,60)==null,
+            "Follow the hotel walkmesh before the final turn");
+        julia.CanConfirm=true;
+        check(GameNavigation.JuliaFinalStep(hotel,julia,10)==null,
+            "Give the player Confirm as soon as Julia can receive it");
         var man=Person("Man at the station",81);
         man.InteractionActor=-1;
         var departure=Exit(918);

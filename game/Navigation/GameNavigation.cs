@@ -683,6 +683,17 @@ internal sealed class GameNavigation
         return true;
     }
 
+    // At the chair, a step or a turn may still be necessary. Only FFVIII's
+    // live Confirm check can complete either half of this interaction.
+    internal static FieldPoint? JuliaFinalStep(FieldSnapshot frame, FieldTarget target, double distance)
+    {
+        if (frame.Id != 738 || frame.StoryProgress != 228 || frame.JuliaStep is not (0 or 2) ||
+            target.Script != 117 || target.ActorModel != 8 || target.CanConfirm ||
+            target.CuePoint is not FieldPoint actor || distance > 24) return null;
+        FieldPoint player = frame.Player.Position;
+        return FieldPoint.Between(player, actor, Math.Min(1, 20 / Math.Max(1, player.PlanarDistance(actor))));
+    }
+
     private void UpdateBeacon(FieldSnapshot frame, long now)
     {
         FieldTarget target = SelectedTarget(frame);
@@ -698,7 +709,7 @@ internal sealed class GameNavigation
                 }
                 // Zero input still checks for manual takeover. Discard the
                 // old motion sample before the runner appears at a new start.
-                if (walking != null && pad.Drive(frame.Id, 0) != 1)
+                if (walking != null && pad.Drive(frame.Id, walking.WithContext(0)) != 1)
                 {
                     EndWalk();
                     Speak("Auto-walk stopped.");
@@ -814,7 +825,12 @@ internal sealed class GameNavigation
         double remaining = Math.Max(0, distance - (target.StopAtInteractionRange ? 0 : target.InteractionDistance));
         // A predicted waypoint is never an arrival. For a moving actor
         // require the live facing/range check at the top of this method.
-        if (walking?.Pursuing != true && !ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel) &&
+        if (JuliaFinalStep(frame, target, distance) is FieldPoint towardChair)
+        {
+            route.Clear();
+            route.Add(towardChair);
+        }
+        else if (walking?.Pursuing != true && !ActorFollow.CardRunner(frame.Id, target.Script, target.ActorModel) &&
             remaining <= (walking != null && target.InteractionDistance < 24 ? 14 : 3) && target.Kind != CueKind.Exit)
         {
             Arrive(frame, target);

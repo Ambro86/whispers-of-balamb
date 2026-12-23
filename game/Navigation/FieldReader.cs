@@ -1788,8 +1788,6 @@ internal sealed partial class FieldReader
 
         if (field == 736)
             AddActorApproach(0, 7, "Receptionist", new FieldPoint(-27, 967, 0), new FieldPoint(-52, 688, 0));
-        if (field == 738)
-            AddActorApproach(1, 8, "Julia", new FieldPoint(84, 301, 0), new FieldPoint(-18, 232, 0));
         if (field == 892 && IsLineActive(1) && memory.Word(FieldSequenceProgress, out ushort trainStage) && trainStage == 154 &&
             !targets.Exists(target => target.Label == "Second car"))
         {
@@ -2928,6 +2926,13 @@ internal sealed partial class FieldReader
     private bool TryJuliaApproach(FieldPoint actor, FieldPoint player, int reach, byte[] locks,
         ISet<int> reachable, out MeshLocation stance)
     {
+        // The second pause places her in the other chair. The normal
+        // marker tolerance can leave Laguna just outside the talk radius.
+        // This floor position was confirmed in-game after she changes seats.
+        if (actor.Distance(new FieldPoint(84, 301, 0)) < 8 &&
+            currentMesh.TryLocate(new FieldPoint(-4, 212, 0), locks, reachable, out stance, 96) &&
+            actor.Distance(stance.Position) < reach) return true;
+
         // Prefer floor on Laguna's side, then try the rest of the chair.
         double bearing = Math.Atan2(player.Y - actor.Y, player.X - actor.X);
         for (int radius = 24; radius + 12 < reach; radius += 12)
