@@ -17,7 +17,7 @@ These are offline checks. Live speech, controller behavior, timing and transitio
 
 ## Build the package
 
-Obtain [MinHook 1.3.4](https://github.com/TsudaKageyu/minhook/releases/tag/v1.3.4). Extract the [Windows beta ZIP](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.236) to a separate folder. The ZIP supplies the pinned loader, x86 Prism, directional cues and finished narration. The launcher and game binaries come from the player at installation. The loader source version and patches are in [notices/Reloaded](notices/Reloaded/README.md).
+Obtain [MinHook 1.3.4](https://github.com/TsudaKageyu/minhook/releases/tag/v1.3.4). Extract the [Windows beta ZIP](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.237) to a separate folder. The ZIP supplies the pinned loader, x86 Prism, directional cues and finished narration. The launcher and game binaries come from the player at installation. The loader source version and patches are in [notices/Reloaded](notices/Reloaded/README.md).
 
 Set the paths in the first three lines. Use a fresh output folder.
 
@@ -28,7 +28,7 @@ $out = 'C:\build\output'
 $r = "$files\Reloaded-II"
 $mod = "$r\Mods\ff8.accessibility.field"
 Copy-Item -LiteralPath "$mod\descriptions-en.f8ad" -Destination game\descriptions
-# The launcher sources are unchanged since the Proton merge. For 0.1.236
+# The launcher sources are unchanged since the Proton merge. For 0.1.237
 # reproduce the 0.1.234 binaries so existing developer installs match.
 $launcherRev = '7007e549e581a9f61b250ce4f3c84c19f7c1309b'
 git diff --exit-code $launcherRev -- launcher
@@ -53,9 +53,9 @@ python packaging\Finalize.py $out windows
 For an Amethyst build, use a local checkout of the author catalog containing the entry from `packaging/game.json`. The author CLI builds a base ZIP. Finalization assigns the temporary launcher and profile to their real destinations and removes setup tools from the list of installed files. Python 3.11 or newer is recommended.
 
 ```powershell
-amm-author package build --source "$out\staging\files" --project $catalog --game final-fantasy-viii-remastered --version 0.1.236 --output "$out\author.zip"
+amm-author package build --source "$out\staging\files" --project $catalog --game final-fantasy-viii-remastered --version 0.1.237 --output "$out\author.zip"
 python packaging\Finalize.py $out amm
-amm-author package validate --zip "$out\archives\WhispersOfBalamb-v0.1.236-beta-amm.zip" --project $catalog --game final-fantasy-viii-remastered --plugin buu420 --version 0.1.236
+amm-author package validate --zip "$out\archives\WhispersOfBalamb-v0.1.237-beta-amm.zip" --project $catalog --game final-fantasy-viii-remastered --plugin buu420 --version 0.1.237
 ```
 
 Test both packages on isolated installations before distributing. Check launcher rollback, conflicting proxies and unsupported versions. Keep the complete working game, installation receipts, personal settings, saves, media sources, model files and voice reference out of the repository and release assets.
@@ -66,7 +66,7 @@ The Windows ZIP and the Amethyst package keep Prism 0.18.0. The Proton package, 
 
 ```powershell
 dotnet build launcher\Proton -c Release -p:DebugType=none "-p:SourceRevisionId=$launcherRev"
-python packaging\linux\make-proton-package.py "$out\archives\WhispersOfBalamb-v0.1.236-beta-amm.zip" C:\build\prism-x86\bin\Release\prism.dll C:\build\prism-src launcher\Proton\bin\Release\net48
+python packaging\linux\make-proton-package.py "$out\archives\WhispersOfBalamb-v0.1.237-beta-amm.zip" C:\build\prism-x86\bin\Release\prism.dll C:\build\prism-src launcher\Proton\bin\Release\net48
 python packaging\linux\test_proton_packaging.py
 ```
 
@@ -82,4 +82,4 @@ cmake -S C:\build\prism-src -B C:\build\prism-x86 -G "Visual Studio 17 2022" -A 
 cmake --build C:\build\prism-x86 --config Release
 ```
 
-The mod uses `prism.dll` directly. You can omit the Tolk and other compatibility DLLs. The contributor tested a clang-cl build on Linux. Both builds use `-DPRISM_ENABLE_LEGACY_BACKENDS=ON` and `-DPRISM_ENABLE_ONECORE_BACKEND=OFF` (clang has no 32-bit C++ coroutines). The 0.1.236 Proton package uses MSVC. Its x86 exports and configuration were checked on Windows. Live testing with Linda on Linux is still needed for this build. Check the result is PE32 x86 and that its CRT is linked statically (Prism's default as a top-level project), so no Visual C++ runtime has to be shipped.
+The mod uses `prism.dll` directly. You can omit the Tolk and other compatibility DLLs. The contributor tested a clang-cl build on Linux. Both builds use `-DPRISM_ENABLE_LEGACY_BACKENDS=ON` and `-DPRISM_ENABLE_ONECORE_BACKEND=OFF` (clang has no 32-bit C++ coroutines). The 0.1.237 Proton package uses MSVC. Its x86 exports and configuration were checked on Windows. Live testing with Linda on Linux is still needed for this build. Check the result is PE32 x86 and that its CRT is linked statically (Prism's default as a top-level project), so no Visual C++ runtime has to be shipped.

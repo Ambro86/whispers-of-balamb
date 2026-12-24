@@ -229,7 +229,7 @@ internal sealed class MenuSpeech
     private string spokenScanIntroduction;
     private long scanRetryAfter;
 
-    internal bool NeedsFastPolling => accessibility?.Available == true || gunblade.Pending || battleAction.NeedsFastPolling || rubyDuelFastPolling || flyingDuelFastPolling ||
+    internal bool NeedsFastPolling => trainPatrol.ReadingCode || accessibility?.Available == true || gunblade.Pending || battleAction.NeedsFastPolling || rubyDuelFastPolling || flyingDuelFastPolling ||
         tradeFastPolling || readingRagnarokCaptions;
 
     internal MenuSpeech(GuestMemory memory, MenuCapture capture, LauncherSpeech speech, Action<bool> triggerCue = null,
@@ -240,7 +240,7 @@ internal sealed class MenuSpeech
         this.capture = capture;
         windows = new TextWindowReader(memory);
         cards = new TripleTriadSpeech(memory, windows);
-        trainPatrol = new TrainPatrolSpeech(memory, windows, speech);
+        trainPatrol = new TrainPatrolSpeech(memory, windows, speech, triggerCue);
         pcSettings = new PcSettingsSpeech(memory);
         partyDetails = new PartyMenuDetails(memory, windows);
         battleAction = new BattleActionSpeech(memory, speech, windows, triggerCue);
@@ -355,10 +355,18 @@ internal sealed class MenuSpeech
             focus = DescribeEnteredDigits(digits);
         focus = UpdateRubyDuel(fieldActive ? field : (ushort)0, focus, hasFocus);
         focus = UpdateFlyingDuel(fieldActive ? field : (ushort)0, focus, hasFocus);
-        bool trainDiagram = trainControls && windows.TrainDiagramVisible(loop);
+        bool trainTimer = trainControls && memory.Byte(CountdownVisible, out byte timer) && timer != 0;
+        // In the timed phase this diagram stays on screen behind the keypad.
+        // Rediscovering it must not prepend the legend to a result or warning.
+        bool trainDiagram = trainControls && !trainTimer && windows.TrainDiagramVisible(loop);
         if (!trainDiagram) trainDiagramSpoken = false;
-        trainPatrol.Update(loop, trainControls ? field : (ushort)0, now, hasFocus);
+        bool trainHandled = trainPatrol.Update(loop, trainControls ? field : (ushort)0, now, hasFocus, focus, trainTimer);
         UpdateCountdown(loop, pcMenu, now, hasFocus);
+        if (trainHandled)
+        {
+            ClearMenuFocus();
+            return true;
+        }
         UpdateCoreLight(fieldActive ? field : (ushort)0, focus == null, now, hasFocus);
         UpdateTreasureVault(fieldActive ? field : (ushort)0, focus == null, now, hasFocus);
         UpdateIrvinePreview(fieldActive ? field : (ushort)0, focus == null, now, hasFocus);
@@ -424,7 +432,12 @@ internal sealed class MenuSpeech
         if (cardGame && (!TryReadLoop(out uint live) || live != loop ||
             !memory.Word(EngineMode, out ushort liveMode) || liveMode != 8)) focus = null;
         CanDescribeRoom = fieldActive && !menu && focus == null && !readingRagnarokCaptions;
-        CanBrowseNavigation = CanDescribeRoom || (loop == WorldMapLoop && !menu && (focus == null || station != null));
+        // Rooftop instructions stay open while Squall is expected to move.
+        // The jump prompt and the keypad take control away from the player.
+        bool movingOnRoof = trainControls && field is 902 or 903 or 930 or 931 or 932 && !menu &&
+            focus is { Owner.State: 7 or 10 } && memory.Byte(FieldControlOff, out byte roofLock) && roofLock == 0;
+        CanBrowseNavigation = CanDescribeRoom || movingOnRoof ||
+            (loop == WorldMapLoop && !menu && (focus == null || station != null));
         if (combat && focus == battleFocus && battleFocus is MenuFocus displayed &&
             displayed.Text.StartsWith("Target. ", StringComparison.Ordinal) && battleNotice == null &&
             displayed.X >= 8 && (displayed.X & (displayed.X - 1)) == 0)
@@ -492,7 +505,7 @@ internal sealed class MenuSpeech
                 message = announceFocus ? diagram + " " + message : diagram;
             }
             speech.ResetDeduplication();
-            if (speech.Speak(message, interrupt: announceFocus && !tradeReceipt))
+            if (speech.Speak(message, interrupt: announceFocus && !tradeReceipt && !trainPatrol.QueueSpeech))
             {
                 spoken = focus;
                 if (renderedMenu) spokenMenu = focus;

@@ -27,6 +27,11 @@ internal sealed class TrainPatrolSpeech
     private readonly GuestMemory memory;
     private readonly TextWindowReader windows;
     private readonly LauncherSpeech speech;
+    private readonly TrainKeypad keypad;
+    private ushort room;
+    private bool looking;
+    internal bool ReadingCode => keypad.ReadingCode;
+    internal bool QueueSpeech { get; private set; }
     private readonly byte[] camera = new byte[40];
     private readonly byte[] guards = new byte[ActorSize + 0xba];
     private Sighting? lastBlue;
@@ -37,40 +42,69 @@ internal sealed class TrainPatrolSpeech
     private long nextSample;
     private long nextSpeech;
 
-    internal TrainPatrolSpeech(GuestMemory memory, TextWindowReader windows, LauncherSpeech speech)
+    internal TrainPatrolSpeech(GuestMemory memory, TextWindowReader windows, LauncherSpeech speech, Action<bool> cue)
     {
         this.memory = memory;
         this.windows = windows;
         this.speech = speech;
+        keypad = new TrainKeypad(speech, cue);
     }
 
     internal void Reset()
     {
+        keypad.Reset();
+        room = 0;
+        looking = false;
         lastBlue = lastRed = null;
         candidate = spoken = null;
         stableSince = nextSample = nextSpeech = 0;
     }
 
-    internal void Update(uint loop, ushort field, long now, Func<bool> hasFocus)
+    internal bool Update(uint loop, ushort field, long now, Func<bool> hasFocus, MenuFocus? focus, bool timerVisible)
     {
-        bool left = field == 902;
-        int control = left ? 4 : 8;
-        if (field is not (902 or 903) || !IsLooking(control))
+        QueueSpeech = false;
+        if (field is not (896 or 902 or 903) || !hasFocus())
+        {
+            if (room != 0) Reset();
+            return false;
+        }
+        if (room != field) Reset();
+        room = field;
+        TrainWindows visible = windows.ReadTrain(loop, field);
+        if (!memory.Word(CurrentField, out ushort current) || current != field || !hasFocus())
         {
             Reset();
-            return;
+            return false;
         }
-        if (now < nextSample) return;
-        nextSample = now + 100;
+        // Slot 3 opens during the last instructions. Wait for the HUD
+        // countdown so the final line of dialogue cannot cancel the hint.
+        keypad.Update(field, timerVisible ? visible : visible with { Climb = null }, now);
+        QueueSpeech = ReadingCode || (field != 896 && visible.Result);
+        if (timerVisible && field != 896 && (visible.Climb != null || ReadingCode || visible.Enter))
+            Sample(field, now, hasFocus);
+        else
+        {
+            lastBlue = lastRed = null;
+            candidate = spoken = null;
+            looking = false;
+        }
+        return TextWindowReader.HandledTrainWindow(focus, visible, ReadingCode);
+    }
 
+    private void Sample(ushort field, long now, Func<bool> hasFocus)
+    {
+        if (now < nextSample) return;
+        nextSample = now + 55;
+
+        bool left = field == 902;
+        int control = left ? 4 : 8;
         short pan = left ? (short)28 : (short)-4;
         int firstActor = left ? 5 : 3;
-        if (!windows.TrainRoofPromptVisible(loop) ||
-            !FieldCamera.TryRead(memory, camera, out FieldCamera view, out short scroll) || Math.Abs(scroll - pan) > 8 ||
+        if (!FieldCamera.TryRead(memory, camera, out FieldCamera view, out short scroll) ||
             !memory.Byte(ActorCount, out byte count) || count <= firstActor + 1 || count > 64 ||
             !memory.Dword(Actors, out uint address) || address < 0x00400000 ||
             !memory.Read(address + (uint)(firstActor * ActorSize + 0x160), guards, guards.Length) ||
-            !memory.Word(CurrentField, out ushort current) || current != field || !IsLooking(control))
+            !memory.Word(CurrentField, out ushort current) || current != field || !hasFocus())
         {
             lastBlue = lastRed = null;
             candidate = null;
@@ -79,12 +113,23 @@ internal sealed class TrainPatrolSpeech
 
         Sighting? blue = ReadGuard(0, firstActor, left ? 43 : 27, view, scroll, pan, left);
         Sighting? red = ReadGuard(ActorSize, firstActor + 1, left ? 49 : 33, view, scroll, pan, left);
+        bool inspecting = IsLooking(control) && Math.Abs(scroll - pan) <= 8;
+        if (looking != inspecting) candidate = spoken = null;
+        looking = inspecting;
+        bool overlap = blue is Sighting b && red is Sighting r && Math.Abs(b.ScreenX - r.ScreenX) < 10;
+        if (!overlap)
+        {
+            if (Approaching(blue, lastBlue, left)) keypad.Warn(false, null, now);
+            if (Approaching(red, lastRed, left)) keypad.Warn(true, null, now);
+        }
         string blueSpeech = Describe("Blue guard", blue, lastBlue, left);
         string redSpeech = Describe("Red guard", red, lastRed, left);
         lastBlue = blue;
         lastRed = red;
 
-        string label = blue is Sighting b && red is Sighting r && Math.Abs(b.ScreenX - r.ScreenX) < 10
+        // Describe an empty view only when the player has actually panned.
+        if (!inspecting) return;
+        string label = overlap
             ? "Guard in view."
             : blueSpeech == null && redSpeech == null ? "No guards in view."
             : blueSpeech == null ? redSpeech : redSpeech == null ? blueSpeech : blueSpeech + " " + redSpeech;
@@ -95,7 +140,7 @@ internal sealed class TrainPatrolSpeech
             return;
         }
 
-        long duration = blue == null && red == null ? 700 : 120;
+        long duration = blue == null && red == null ? 700 : 55;
         if (label != spoken && now - stableSince >= duration && now >= nextSpeech && hasFocus())
         {
             speech.ResetDeduplication();
@@ -105,6 +150,10 @@ internal sealed class TrainPatrolSpeech
     }
 
     private bool IsLooking(int control) => memory.Word(HeldFieldControls, out ushort held) && (held & control) != 0;
+
+    private static bool Approaching(Sighting? current, Sighting? previous, bool left) =>
+        current is Sighting c && previous is Sighting p && Math.Abs(c.TrackY - p.TrackY) >= 8 &&
+        (c.TrackY > p.TrackY) == left;
 
     private Sighting? ReadGuard(int offset, int model, int script, FieldCamera view, short scroll, short pan, bool left)
     {

@@ -192,8 +192,32 @@ internal sealed class TextWindowReader
             ? station : null;
     }
 
-    internal bool TrainRoofPromptVisible(uint loop) =>
-        ReadSlot(loop, 3, false, true)?.Text == "Press down to go enter the codes";
+    internal TrainWindows ReadTrain(uint loop, ushort field)
+    {
+        // ReadSlot verifies the page and its numeric substitutions twice.
+        // Both buffers belong to that read only, before we inspect slot 5.
+        string digits = ReadVisible(loop, 4, true) != null ? TrainKeypad.Decode(encoded, numbers) : null;
+        bool prompt = ReadVisible(loop, 5, true) != null;
+        bool enter = prompt && encoded[0] == 6 && encoded[1] == 0x22;
+        string climb = field == 896 ? null : ReadVisible(loop, 3, true)?.Text;
+        string blue = field == 902 ? ReadVisible(loop, 6, true)?.Text : null;
+        string red = field == 902 ? ReadVisible(loop, 7, true)?.Text : null;
+        return new TrainWindows(digits, enter, prompt && !enter, climb, blue, red);
+    }
+
+    internal static bool HandledTrainWindow(MenuFocus? focus, TrainWindows train, bool reading)
+    {
+        if (focus is not { Owner.State: 7 } page) return false;
+        return page.Owner.Module switch
+        {
+            Windows + 3 * WindowSize => train.Climb != null,
+            Windows + 4 * WindowSize => train.Digits != null,
+            Windows + 5 * WindowSize => train.Enter && reading,
+            Windows + 6 * WindowSize => train.Blue != null,
+            Windows + 7 * WindowSize => train.Red != null,
+            _ => false
+        };
+    }
 
     internal MenuFocus? ReadFlyingDuelLegend() =>
         ReadSlot(FieldLoop, 4, false, true) is { } legend &&

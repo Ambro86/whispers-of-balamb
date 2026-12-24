@@ -57,7 +57,7 @@ Uninstall from the manager. It removes the mod's files and only its own launch t
 
 If you used the earlier hand installation or `install-linux.py` from a test build, remove that first (restore the original `FFVIII_LAUNCHER.exe` and delete the mod files), so the manager does not find files it does not own.
 
-## Verification for 0.1.236
+## Verification for 0.1.237
 
 This beta uses an x86 MSVC build of Prism 1.0.0-rc1 on Proton. During 0.1.234 testing on Windows, both Prism builds initialized with NVDA and the Proton starter applied the launcher patch in memory. The result matched the Windows launcher byte for byte. A live Steam and Linda session on Linux with this release is still unverified.
 

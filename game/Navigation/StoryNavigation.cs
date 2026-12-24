@@ -191,6 +191,29 @@ internal static class StoryNavigation
             case (895, 235):
                 step = Find("Woman on the bed") ?? Find("Woman") ?? Find("Rinoa");
                 break;
+            case (895, 245 or 255): step = Through(894); break;
+            case (894, 245 or 255): step = Through(892); break;
+            case (892, 245): step = Through(893); break;
+            // At 112 only Watts in the front car offers to start the mission.
+            // On the return trip the same story progress has a different objective.
+            case (892, 255):
+                step = frame.TrainStep switch
+                {
+                    112 => Find("Watts"),
+                    154 => Find("Rinoa"),
+                    _ => null
+                };
+                break;
+            case (893, 245 or 255):
+                step = frame.TrainStep is 112 or 154 ? Through(892) : Find("Aisle beside the table");
+                break;
+            case (893, 265): step = frame.TrainStep == 170 ? Find("Rinoa") : null; break;
+            case (930, 255):
+                step = WalkUp("Rinoa", 15, "Approach Rinoa") ?? Find("Next train car");
+                break;
+            case (902 or 903 or 931 or 932, 255):
+                step = Find("Next train car");
+                break;
             default: step = null; return false;
         }
         return true;
@@ -307,7 +330,6 @@ internal static class StoryNavigation
         (251, 142 or 518) => t.Label == "Headmaster Cid",
         (251, 145) => t.Script == 76 && t.Label == "Headmaster Cid",
         (162, 195) => t.Label == "Headmaster Cid",
-        (893, 245 or 255 or 265) => t.Label is "Watts" or "Rinoa" or "Zone",
         (679, 320) => t.Id is >= 420 and <= 424,
         (761, >= 350 and < 354) => t.Label.Contains("Guard", StringComparison.OrdinalIgnoreCase),
         (767, 377) => t.Label == "Edea",

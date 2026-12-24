@@ -108,6 +108,32 @@ internal static class TimberChecks
             check(Next(Room(895,235,Person("Dog",42),woman))==woman, "Follow the visible third-car interaction: "+label);
         }
         check(Next(Room(895,235,Person("Dog",42)))==null,"The dog cannot substitute for the story interaction");
+        TrainChecks.Run(check);
+        var watts=Person("Watts",65);
+        var frontCar=Exit(892);
+        var briefing=Exit(893);
+        var orders=Room(893,255,Person("Zone",1),watts,frontCar);
+        orders.TrainStep=112;
+        check(Next(orders)==frontCar,"Leave the briefing car to start the mission, even when Zone is closer");
+        var car=Room(892,255,Person("Zone",2),watts,briefing);
+        check(Next(car)==null,"Do not guess whether the party has returned from the mission");
+        car.TrainStep=112;
+        check(Next(car)==watts,"Speak to Watts in the front car to start the mission");
+        car.TrainStep=154;
+        check(Next(car)==null,"Do not send the player back to Watts after uncoupling");
+        var negotiations=Person("Rinoa",54);
+        car.Targets.Add(negotiations);
+        orders.TrainStep=154;
+        check(Next(car)==negotiations && Next(orders)==frontCar,
+            "Return to the front car for Rinoa's Ready choice after the second coupling");
+        var crossing=new FieldTarget(432,"Next train car",CueKind.Object,pos,24);
+        var rinoaRoof=Person("Rinoa",15);
+        rinoaRoof.InteractionActor=-1;
+        check(Next(Room(930,255,crossing,rinoaRoof)) is { Label: "Approach Rinoa", Kind: CueKind.Exit },
+            "Reach the contact scene before trying to pass Rinoa on the roof");
+        foreach (int roof in new[] {930,931,932,902,903})
+            check(Next(Room(roof,255,crossing))==crossing && Next(Room(roof,255))==null,
+                $"Offer only the active next car crossing in roof field {roof}");
         var kid=Person("Running boy",97);
         kid.ActorModel=18; kid.CanConfirm=true;
         var hall=Room(165,205,kid);
