@@ -189,6 +189,7 @@ internal sealed class MenuSpeech
     private long invincibilityRetryAfter;
     private string spokenBattleStatus;
     private long battleStatusRetryAfter;
+    internal TrainInput TrainInput { get; } = new();
     private bool trainDiagramSpoken;
     private bool observedGlassInCase;
     private long glassRetryAfter;
@@ -324,6 +325,8 @@ internal sealed class MenuSpeech
             memory.Word(EngineMode, out ushort fieldMode) && fieldMode == 1 &&
             memory.Dword(FieldFlow, out uint fieldFlow) && fieldFlow == 4 &&
             memory.Byte(FieldTransition, out byte transition) && transition == 0;
+        if (fieldActive && field is >= 892 and <= 896 or 902 or 903 or 930 or 931 or 932)
+            TrainInput.Sample(now);
         if (!pcMenu)
             focus = loop switch
             {
@@ -355,6 +358,8 @@ internal sealed class MenuSpeech
             focus = DescribeEnteredDigits(digits);
         focus = UpdateRubyDuel(fieldActive ? field : (ushort)0, focus, hasFocus);
         focus = UpdateFlyingDuel(fieldActive ? field : (ushort)0, focus, hasFocus);
+        if (trainControls && focus is MenuFocus trainPrompt)
+            focus = trainPrompt with { Text = TrainKeypadPrompt(trainPrompt.Text, TrainInput) };
         bool trainDiagram = trainControls && windows.TrainDiagramVisible(loop);
         if (!trainDiagram) trainDiagramSpoken = false;
         trainPatrol.Update(loop, trainControls ? field : (ushort)0, now, hasFocus);
@@ -488,7 +493,7 @@ internal sealed class MenuSpeech
                 message += ". Use Left and Right to change item pages.";
             if (announceDiagram)
             {
-                const string diagram = "Train keypad. One, Cancel. Two, Confirm. Three, Triple Triad. Four, Menu.";
+                string diagram = TrainInput.Italian ? TrainInput.Diagram() : "Train keypad. One, Cancel. Two, Confirm. Three, Triple Triad. Four, Menu.";
                 message = announceFocus ? diagram + " " + message : diagram;
             }
             speech.ResetDeduplication();
@@ -1303,6 +1308,19 @@ internal sealed class MenuSpeech
         loop = 0;
         return memory.Dword(GameContext, out uint context) && context >= 0x00400000 &&
             memory.Dword(context + ActiveLoop, out loop) && loop != 0;
+    }
+
+    // Italian Timber dialogue. Speak the current input sequence before the
+    // short input window opens. Ignore the example embedded in the briefing.
+    internal static string TrainKeypadPrompt(string text, TrainInput input)
+    {
+        if (text == "Inserire codice d'accesso") return "Via";
+        if (!text.Contains("codice", StringComparison.OrdinalIgnoreCase)) return text;
+        var match = System.Text.RegularExpressions.Regex.Match(text,
+            @"(?i)\bcodice(?: d['’]accesso)?\s*(?:è|:)\s*([1-4])\s*([1-4])\s*([1-4])\s*([1-4])[\s!.“”]*$");
+        if (!match.Success) return text;
+        return input.Sequence(match.Groups[1].Value[0], match.Groups[2].Value[0],
+            match.Groups[3].Value[0], match.Groups[4].Value[0]);
     }
 
     private MenuFocus DescribeEnteredDigits(MenuFocus focus)

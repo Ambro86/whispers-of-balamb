@@ -222,6 +222,11 @@ internal sealed class PcSettingsSpeech
     private string ReadButton(uint address, bool keyboard)
     {
         if (!memory.NativeDword(address, out uint code)) return null;
+        return ButtonName(code, keyboard);
+    }
+
+    internal static string ButtonName(uint code, bool keyboard)
+    {
         if (code == uint.MaxValue || code == 0) return "Unassigned";
         if (!keyboard) return code switch
         {

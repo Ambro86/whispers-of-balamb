@@ -1,11 +1,38 @@
 using System;
 using System.Linq;
 using Ff8.Accessibility.Navigation;
+using Ff8.Accessibility.Menus;
 
 internal static class TimberChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var input = new TrainInput();
+        input.SetDevice(true);
+        string Prompt(string text) => MenuSpeech.TrainKeypadPrompt(text, input);
+        check(Prompt("“Il codice è 4 3 2 1 !”") == "ipsilon, ics, a, bi" &&
+            Prompt("Rinoa “Il codice è 3 3 2 2 !”") == "ics, ics, a, a" &&
+            Prompt("Inserire codice d'accesso") == "Via", "Italian train keypad and input cue");
+        foreach (string original in new[] { "Codice errato", "Codice 1 confermato", "Il codice è 3124, dovrai premere",
+            "Il codice è 123", "Il codice è 12341", "Il codice è 1235", "The code is 1234" })
+            check(Prompt(original) == original, "Keep other train dialogue: " + original);
+
+        const string example = "“Il codice è 1 2 3 4 !”";
+        input.Observe(true, false);
+        check(Prompt(example) == "ci, ics, bi, vi" && input.Diagram().StartsWith("Tastiera"),
+            "Keyboard after controller uses the PC train buttons");
+        input.Observe(false, false);
+        check(Prompt(example) == "ci, ics, bi, vi", "An idle pad does not override the keyboard");
+        input.Observe(false, true);
+        check(Prompt(example) == "bi, a, ics, ipsilon" && input.Diagram().StartsWith("Controller"),
+            "Controller after keyboard uses the Xbox train buttons");
+        input.SetDevice(false);
+        input.Bind(new[] { "select 0 90", "select 1 257", "menu 0 86", "cancel 0 -1" }, true);
+        check(Prompt(example) == "ci, Z, bi, vi", "Use the primary keyboard binding");
+        input.SetDevice(true);
+        input.Bind(new[] { "card 3", "menu 4" }, false);
+        check(Prompt(example) == "bi, a, ipsilon, ics", "Use the configured Xbox face buttons");
+
         MeshLocation pos = new(new FieldPoint(0,0,0),0);
         FieldTarget Exit(int dest) => new(300,"Door",CueKind.Exit,pos,6) { Destination=dest };
         FieldTarget Person(string name, int script) => new(104,name,CueKind.Person,pos,80) { Script=script };

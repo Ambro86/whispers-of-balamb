@@ -445,6 +445,7 @@ internal sealed class GameNavigation
 
     private void Navigate(NavigationAction action, FieldSnapshot frame, MenuSpeech menus, bool controller)
     {
+        menus?.TrainInput.SetDevice(controller);
         // A successful hook alone does not establish that an LT command was delivered.
         if (controller && action == NavigationAction.Open && !loggedPadOpen)
         {
@@ -882,7 +883,7 @@ internal sealed class GameNavigation
         return window != IntPtr.Zero && GetWindowThreadProcessId(window, out uint owner) != 0 && owner == pid;
     }
 
-    private static bool KeyIsDown(int code) => (GetAsyncKeyState(code) & 0x8000) != 0;
+    internal static bool KeyIsDown(int code) => (GetAsyncKeyState(code) & 0x8000) != 0;
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
