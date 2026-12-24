@@ -54,15 +54,24 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
 
     private static MenuFocus? ReadPartyTarget(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors)
     {
-        if (owner.State == 0x13 && cursors.Count == 0 &&
-            rows.Any(row => row.X == 112 && row.Y == 102 && row.Text == "Can't select"))
-            return new MenuFocus(owner, 112, 102, "Can't select");
+        // The width and left edge of the centered notice depend on the language.
+        if (owner.State == 0x13 && cursors.Count == 0)
+        {
+            string notice = ReadLine(rows, 102, 40, 260);
+            if (notice.Length > 0) return new MenuFocus(owner, 112, 102, notice);
+        }
 
         if (owner.State != 0xa || cursors.Count != 1 || cursors[0].X != 38) return null;
         int y = cursors[0].Y + 2;
         string name = ReadLine(rows, y, 40, 120);
         string level = ReadLine(rows, y + 2, 130, 170);
         string hp = ReadFraction(ReadLine(rows, y + 2, 175, 255));
+        // A solo party can start on an empty row. Require another visible
+        // party member before reporting a blank slot during the opening fade.
+        if (y is 44 or 70 or 96 && name.Length == 0 && level.Length == 0 && hp == null &&
+            rows.Any(r => r.X == 40 && r.Y is 44 or 70 or 96 && r.Y != y))
+            return new MenuFocus(owner, 40, y, $"Empty party slot {(y - 44) / 26 + 1}",
+                "Use Up or Down to select a character") { SelectionHelp = true };
         return name.Length > 0 && level.Length > 0 && hp != null
             ? new MenuFocus(owner, 40, y, $"{name}, level {level}, HP {hp}")
             : null;
@@ -651,29 +660,54 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
     private static string FormatProgress(string value) => ReadFraction(value) is string fraction ?
         ", " + fraction + " AP" : "";
 
-    internal static MenuFocus? JunctionCommand(MenuOwner owner, MenuCursor hand, string help, string member)
+    // Tabs are graphics. The native selection byte is independent of text
+    // width. Only the active submenu's byte changes when moving its hand.
+    internal static uint JunctionSelectionOffset(uint state) => state switch
     {
-        if (hand.Y != 13) return null;
-        // In Remastered these tabs are graphics. The unpinned hand and the
-        // help line must agree. Pinned hands mark the parent menu.
-        string label = (owner.State, hand.X, help) switch
+        3 => 0x4e, 0x26 => 0x4a, 0xf => 0x4b, 0xb => 0x4c, _ => 0
+    };
+
+    internal static MenuFocus? JunctionCommand(MenuOwner owner, MenuCursor hand, string help, string member, byte index)
+    {
+        if (hand.Y != 13 || string.IsNullOrWhiteSpace(help)) return null;
+        // Keep the English hand/help guard against stale frames. Other
+        // localizations use the same indices but different positions.
+        var expected = help switch
         {
-            (3, 50, "Junctioning") => "Junction",
-            (3, 105, "Removes all junctioned items") => "Off",
-            (3, 135, "Junctions magic automatically") => "Auto",
-            (3, 171, "Sets ability") => "Ability",
-            (0x26, 141, "Junction GF") => "GF",
-            (0x26, 167, "Junction Magic") => "Magic",
-            (0xf, 116, "Remove all junctioned magic") => "Magic",
-            (0xf, 149, "Remove all junctioned GF & magic") => "All",
-            (0xb, 122, "Junction magic to up Str") => "Attack",
-            (0xb, 151, "Junction magic to up Mag") => "Magic",
-            (0xb, 184, "Junction magic to up HP") => "Defense",
+            "Junctioning" => (3, 50, 0),
+            "Removes all junctioned items" => (3, 105, 1),
+            "Junctions magic automatically" => (3, 135, 2),
+            "Sets ability" => (3, 171, 3),
+            "Junction GF" => (0x26, 141, 0),
+            "Junction Magic" => (0x26, 167, 1),
+            "Remove all junctioned magic" => (0xf, 116, 0),
+            "Remove all junctioned GF & magic" => (0xf, 149, 1),
+            "Junction magic to up Str" => (0xb, 122, 0),
+            "Junction magic to up Mag" => (0xb, 151, 1),
+            "Junction magic to up HP" => (0xb, 184, 2),
+            _ => default
+        };
+        if (expected != default && expected != ((int)owner.State, hand.X, (int)index)) return null;
+
+        string label = (owner.State, index) switch
+        {
+            (3, 0) => "Junction",
+            (3, 1) => "Remove junctions",
+            (3, 2) => "Auto junction",
+            (3, 3) => "Ability",
+            (0x26, 0) => "GF",
+            (0x26, 1) => "Magic",
+            (0xf, 0) => "Remove magic junctions",
+            (0xf, 1) => "Remove all junctions",
+            (0xb, 0) => "Attack",
+            (0xb, 1) => "Magic",
+            (0xb, 2) => "Defense",
             _ => null
         };
         if (label == null) return null;
-        string context = owner.State == 0x26 || help == "Junctioning" ? null : help;
-        if (member.Length != 0 && owner.State == 3 && label == "Junction") context = member;
+        string context = owner.State is 0x26 or 0xf ? null : help;
+        if (owner.State == 3 && index == 0)
+            context = (member.Length > 0 ? member + ". " : "") + "Use Left or Right to choose, then Confirm to open";
         return new MenuFocus(owner, hand.X, hand.Y, label, context);
     }
 
@@ -707,10 +741,11 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         }
 
         string help = ReadLine(rows, 38, 39, 350);
-        if (cursors.Count == 1 && cursors[0].Y == 13)
+        uint offset = JunctionSelectionOffset(owner.State);
+        if (offset != 0 && cursors.Count == 1 && cursors[0].Y == 13)
         {
-            var command = JunctionCommand(owner, cursors[0], help, ReadLine(rows, 57, 79, 200));
-            if (command != null) return command;
+            if (!memory.Byte(owner.Module + offset, out byte index)) return null;
+            return JunctionCommand(owner, cursors[0], help, ReadLine(rows, 57, 79, 200), index);
         }
 
         if (cursors.Count == 1 && owner.State == 0x34 &&

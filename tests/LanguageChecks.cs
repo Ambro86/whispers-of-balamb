@@ -51,6 +51,14 @@ internal static class LanguageChecks
                 lang + " evacuation and Limit Break prompts");
             using var stream = typeof(SpeechCatalog).Assembly.GetManifestResourceStream("Whispers." + lang + ".json");
             var table = JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,string>>>(stream);
+            foreach (string prompt in new[] { "Empty party slot", "Use Up or Down to select a character",
+                "Use Left or Right to choose, then Confirm to open", "Remove junctions", "Auto junction",
+                "Remove magic junctions", "Remove all junctions" })
+            {
+                string message = "Squall. " + prompt + ".";
+                check(catalog.Translate(message) == catalog.Translate("Squall") + ". " + table["speech"][prompt] + ".",
+                    lang + " Junction prompt: " + prompt);
+            }
             var current = table["descriptions"].Keys.OrderBy(s => s).ToArray();
             ids ??= current;
             check(current.Length == 399 && ids.SequenceEqual(current) &&

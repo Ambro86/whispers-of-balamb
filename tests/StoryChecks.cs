@@ -190,16 +190,16 @@ internal static class StoryChecks
             "Return route leads outside after the exam");
         check(!MenuSpeech.DirectoryInteractive(0x30) && !MenuSpeech.DirectoryInteractive(0x20) &&
             MenuSpeech.DirectoryInteractive(0x10) && MenuSpeech.DirectoryInteractive(0), "Directory tour never reads a dormant selection");
-        MenuFocus? Tab(uint state, int x, string help) => PartyMenuDetails.JunctionCommand(
-            new MenuOwner(0x4a22c0, 1, 0x4da9b0, state), new MenuCursor(x, 13), help, "Quistis");
-        check(Tab(3, 50, "Junctioning") is { Text: "Junction", Context: "Quistis" } &&
-            Tab(3, 105, "Removes all junctioned items")?.Text == "Off" &&
-            Tab(3, 171, "Sets ability")?.Text == "Ability" &&
-            Tab(3, 135, "Junctions magic automatically")?.Text == "Auto", "Four Junction commands and active character");
-        check(Tab(0x26, 141, "Junction GF")?.Text == "GF" && Tab(0x26, 167, "Junction Magic")?.Text == "Magic" &&
-            Tab(0xf, 116, "Remove all junctioned magic")?.Text == "Magic" &&
-            Tab(0xf, 149, "Remove all junctioned GF & magic")?.Text == "All" &&
-            Tab(3, 50, "Sets ability") == null && Tab(0x26, 141, "Junction Magic") == null,
+        MenuFocus? Tab(uint state, int x, byte index, string help) => PartyMenuDetails.JunctionCommand(
+            new MenuOwner(0x4a22c0, 1, 0x4da9b0, state), new MenuCursor(x, 13), help, "Quistis", index);
+        check(Tab(3, 50, 0, "Junctioning") is { Text: "Junction", Context: "Quistis. Use Left or Right to choose, then Confirm to open" } &&
+            Tab(3, 105, 1, "Removes all junctioned items")?.Text == "Remove junctions" &&
+            Tab(3, 171, 3, "Sets ability")?.Text == "Ability" &&
+            Tab(3, 135, 2, "Junctions magic automatically")?.Text == "Auto junction", "Four Junction commands and active character");
+        check(Tab(0x26, 141, 0, "Junction GF")?.Text == "GF" && Tab(0x26, 167, 1, "Junction Magic")?.Text == "Magic" &&
+            Tab(0xf, 116, 0, "Remove all junctioned magic")?.Text == "Remove magic junctions" &&
+            Tab(0xf, 149, 1, "Remove all junctioned GF & magic")?.Text == "Remove all junctions" &&
+            Tab(3, 50, 0, "Sets ability") == null && Tab(0x26, 141, 0, "Junction Magic") == null,
             "Active submenu hand must match its current help");
         check(PartyMenuDetails.JunctionGuardian(new() { new(212, 63, 269, 1, "Shiva"), new(328, 63, 341, 1, "11"),
             new(278, 63, 315, 1, "Attack"),

@@ -7,6 +7,43 @@ internal static class SelectionChecks
     internal static void Run(Action<bool,string> check)
     {
         var details = new PartyMenuDetails(null, null);
+        var party = new MenuOwner(0x4a22c0, 0, 0x4c0cf0, 0xa);
+        var solo = new List<MenuText> { new(277,24,330,0,"Oggetti"), new(40,70,80,0,"Squall"),
+            new(132,72,148,0,"19"), new(182,72,245,0,"1001/1001") };
+        check(details.Read(party, solo, new() { new(38,42) })?.Text.StartsWith("Empty party slot 1") == true &&
+            details.Read(party, solo, new() { new(38,94) })?.Text.StartsWith("Empty party slot 3") == true &&
+            details.Read(party, solo, new() { new(38,68) })?.Text.StartsWith("Squall") == true &&
+            details.Read(party, new(), new() { new(38,42) }) == null, "Italian solo party and incomplete frame");
+        var empty = details.Read(party, solo, new() { new(38,42) }).Value;
+        check(MenuSpeech.FocusMessage(empty, null).EndsWith("Empty party slot 1. Use Up or Down to select a character"),
+            "Announce the empty slot before the navigation hint");
+        check(details.Read(party with { State=0x13 }, new() { new(99,102,220,0,"Non selezionabile") },
+            new())?.Text == "Non selezionabile", "Italian empty party slot notice");
+        foreach (var (state,index,x,help,label) in new (uint,byte,int,string,string)[] {
+            (3,0,50,"Junction!","Junction"), (3,1,105,"Elimina Junction","Remove junctions"),
+            (3,2,153,"Junction automatico magie","Auto junction"), (3,3,189,"Configura Abilità","Ability"),
+            (0x26,0,141,"Junction G.F.","GF"), (0x26,1,175,"Junction magie","Magic"),
+            (0xf,0,134,"Eliminazione Junction magie","Remove magic junctions"), (0xf,1,176,"Eliminazione Junction G.F. e magie","Remove all junctions"),
+            (0xb,0,122,"Junction magie priorità FRZ","Attack"), (0xb,1,158,"Junction magie priorità MAG","Magic"),
+            (0xb,2,195,"Junction magie priorità HP","Defense") })
+        {
+            var tabOwner = party with { Update=0x4da9b0, State=state };
+            var tab = PartyMenuDetails.JunctionCommand(tabOwner, new(x,13), help, "Squall", index);
+            check(tab?.Text == label && (x != 50 || tab?.Context.Contains("Squall") == true),
+                "Italian Junction tab " + help);
+        }
+
+        var top = party with { Update=0x4da9b0, State=3 };
+        check(PartyMenuDetails.JunctionSelectionOffset(3) == 0x4e &&
+            PartyMenuDetails.JunctionSelectionOffset(0x26) == 0x4a &&
+            PartyMenuDetails.JunctionSelectionOffset(0xf) == 0x4b &&
+            PartyMenuDetails.JunctionSelectionOffset(0xb) == 0x4c &&
+            PartyMenuDetails.JunctionSelectionOffset(0x29) == 0, "Junction tab selection bytes");
+        check(PartyMenuDetails.JunctionCommand(top, new(50,13), "Junctioning", "Squall", 2) == null &&
+            PartyMenuDetails.JunctionCommand(top, new(153,13), "", "Squall", 2) == null &&
+            PartyMenuDetails.JunctionCommand(top, new(153,13), "Auto", "Squall", 4) == null,
+            "Reject stale, incomplete and out-of-range Junction selections");
+
         var owner = new MenuOwner(0x4a22c0, 0, 0x4f02f0, 0xd);
         var rows = new List<MenuText>
         {
