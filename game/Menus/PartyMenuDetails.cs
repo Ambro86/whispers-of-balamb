@@ -884,7 +884,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         if (label == null) return null;
         string context = member.Length == 0 ? null : member;
         if (index == 0)
-            context = (context == null ? "" : context + ". ") + "Use Left or Right to choose, then Confirm to open";
+            context = (context == null ? "" : context + ". ") + "Choose a Magic command with Left or Right, then Confirm";
         return new MenuFocus(owner, hand.X, hand.Y, label, context) { SelectionHelp = true };
     }
 
