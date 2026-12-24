@@ -868,27 +868,35 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
         return focus with { Text = focus.Text + ". " + (effects.Count > 0 ? string.Join(", ", effects) : "All effects 0%") };
     }
 
+    // The four Magic tabs are graphics. Localized labels change the
+    // horizontal hand positions, while the menu's selection byte is stable.
+    internal static MenuFocus? MagicTab(MenuOwner owner, MenuCursor hand, byte index, string help, string member)
+    {
+        if (owner.State != 3 || hand.Y != 13 || string.IsNullOrWhiteSpace(help)) return null;
+        string label = index switch
+        {
+            0 => "Use magic",
+            1 => "Exchange magic with members",
+            2 => "Take all magic from other members",
+            3 => "Organizes magic during battle",
+            _ => null
+        };
+        if (label == null) return null;
+        string context = member.Length == 0 ? null : member;
+        if (index == 0)
+            context = (context == null ? "" : context + ". ") + "Use Left or Right to choose, then Confirm to open";
+        return new MenuFocus(owner, hand.X, hand.Y, label, context) { SelectionHelp = true };
+    }
+
     private MenuFocus? ReadMagic(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors)
     {
         if (owner.State is 0x1c or 0x2c or 0x3f)
             return ReadMagicExchange(owner, rows, cursors);
 
         MenuFocus? focus = ReadHelpAndFocus(owner, rows, cursors, 38);
-        if (owner.State == 3 && cursors.Count == 1 && cursors[0] is { Y: 13 } action)
-        {
-            // The action tabs are drawn as artwork. The help row describes
-            // the current tab, and must agree with the active cursor.
-            string help = ReadLine(rows, 38, 39, 350);
-            string expected = action.X switch
-            {
-                50 => "Use magic",
-                81 => "Exchange magic with members",
-                127 => "Take all magic from other members",
-                153 => "Organizes magic during battle",
-                _ => null
-            };
-            if (help == expected) return new MenuFocus(owner, action.X, action.Y, help);
-        }
+        if (owner.State == 3 && cursors.Count == 1 && cursors[0] is { Y: 13 } action &&
+            memory.Byte(owner.Module + 0x61, out byte index))
+            return MagicTab(owner, action, index, ReadLine(rows, 38, 39, 350), ReadLine(rows, 61, 79, 200));
         if (owner.State == 0x0d && focus == null && cursors.Count == 1 && cursors[0] == new MenuCursor(212, 67))
             return new MenuFocus(owner, 212, 67, "No magic stocked");
         if (owner.State != 0x14 || focus is not { X: 38 } target || cursors.Count != 1 ||
@@ -947,7 +955,7 @@ internal sealed class PartyMenuDetails(GuestMemory memory, TextWindowReader wind
             (stock & 0xff) != 0 && (stock >> 8) != 0)
             return null;
 
-        return new MenuFocus(owner, hand.X, hand.Y, $"{name}. Empty magic slot");
+        return new MenuFocus(owner, hand.X, hand.Y, $"{name}. Empty magic slot {slot + 1}");
     }
 
     private static MenuFocus? ReadRefine(MenuOwner owner, List<MenuText> rows, List<MenuCursor> cursors)

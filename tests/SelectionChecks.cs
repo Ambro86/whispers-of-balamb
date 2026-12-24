@@ -8,6 +8,20 @@ internal static class SelectionChecks
     {
         var details = new PartyMenuDetails(null, null);
         var owner = new MenuOwner(0x4a22c0, 0, 0x4f02f0, 0xd);
+        var magicMenu = owner with { State=3 };
+        foreach (var (index,x,help,label) in new (byte,int,string,string)[] {
+            (0,50,"Utilizzo della magia selezionata","Use magic"),
+            (1,81,"Scambia le magie tra i personaggi","Exchange magic with members"),
+            (2,135,"Prende le magie di un personaggio","Take all magic from other members"),
+            (3,178,"Stabilisce ordine delle magie in battaglia","Organizes magic during battle") })
+        {
+            var command = PartyMenuDetails.MagicTab(magicMenu, new(x,13), index, help, "Zell");
+            check(command?.Text == label && command?.Context.Contains("Zell") == true, "Magic tab " + label);
+        }
+        check(PartyMenuDetails.MagicTab(magicMenu, new(50,13), 4, "Use magic", "Zell") == null &&
+            PartyMenuDetails.MagicTab(magicMenu, new(50,13), 0, "", "Zell") == null &&
+            PartyMenuDetails.MagicTab(owner, new(50,13), 0, "Use magic", "Zell") == null,
+            "Ignore incomplete or inactive Magic tabs");
         var rows = new List<MenuText>
         {
             new(40,38,185,0,"Ice magic damage/one enemy"),
