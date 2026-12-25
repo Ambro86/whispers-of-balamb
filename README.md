@@ -1,12 +1,12 @@
 # Whispers of Balamb
 
-Version 0.1.236 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows and Linux through Steam Proton. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
+Version 0.1.237 Beta adds screen reader support to **Final Fantasy VIII Remastered** on Windows and Linux through Steam Proton. Use the [Steam edition](https://store.steampowered.com/app/1026680/) in English, French, German, Italian or Spanish, build 8131267.
 
-[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.236/WhispersOfBalamb-v0.1.236-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.236) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
+[Download the Windows installer ZIP](https://github.com/buu420/whispers-of-balamb/releases/download/v0.1.237/WhispersOfBalamb-v0.1.237-beta-windows.zip) · [All downloads and checksums](https://github.com/buu420/whispers-of-balamb/releases/tag/v0.1.237) · [Report an issue](https://github.com/buu420/whispers-of-balamb/issues)
 
 ## Choose one installation method
 
-On Linux, follow the [Proton and Linda setup instructions](https://github.com/buu420/whispers-of-balamb/blob/v0.1.236/LINUX.md#install).
+On Linux, follow the [Proton and Linda setup instructions](https://github.com/buu420/whispers-of-balamb/blob/v0.1.237/LINUX.md#install).
 
 On Windows, close the game and its launcher. The game needs the [Windows x86 .NET 9 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) and the launcher needs .NET Framework 4.8. Choose **x86** even on a 64-bit PC. No separate installation of Reloaded II, Prism or narration is necessary.
 
@@ -28,10 +28,10 @@ Install through Accessibility Mod Manager for Linux 2.0.20 or newer. It selects 
 
 1. Start the game once from Steam and quit, so Proton creates its prefix. Close Steam if the manager asks.
 2. Set up Linda's services in the game's prefix once: `linda --setup-wine --wine-prefix "<Steam library>/steamapps/compatdata/1026680/pfx"`.
-3. In Steam, add Linda's variables in front of `%command%` in the game's launch options (see [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.236/LINUX.md)). The manager keeps them when it adds its own launch text.
+3. In Steam, add Linda's variables in front of `%command%` in the game's launch options (see [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.237/LINUX.md)). The manager keeps them when it adds its own launch text.
 4. In the manager, enable the buu420 catalog and Beta releases, find **Whispers of Balamb (Beta)** and choose Install. Start Linda, then the game from Steam.
 
-The manager removes the mod and its launch text when you uninstall. The original launcher is never changed. Requirements and what has been tested are in [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.236/LINUX.md).
+The manager removes the mod and its launch text when you uninstall. The original launcher is never changed. Requirements and what has been tested are in [Linux support](https://github.com/buu420/whispers-of-balamb/blob/v0.1.237/LINUX.md).
 
 Setup checks the original game and launcher and stops on conflicting files. If another mod owns dinput8.dll, keep a backup and resolve the conflict first. The Japanese executable and the non-remastered PC edition are unsupported.
 
@@ -78,6 +78,12 @@ When two exits share a name, listen for a number after the destination. The numb
 The beacon follows a moving person while you steer. Auto-walk keeps pace with the running boy in Garden. Start auto-walk with **Shift + Delete**, **LT + X** or **L2 + Square**, then release the trigger and button. When you hear **Tap Card repeatedly**, tap your usual Card button (X on Xbox or Square on PlayStation) until the challenge opens. You choose whether to play. If he leaves between laps, guidance pauses until he returns. Manual movement or the usual stop command cancels the chase.
 
 For the mission to Timber, use **Story** at the ticket check, then select the platform and boarding point. Choose the next target after each crossing or scene. In the hotel bar, go to the waitress, approach the piano, then return to the table. In Julia’s room, move south toward her when control returns. Select Julia again after the conversation pauses.
+
+**Timber train mission**
+
+After the briefing, use Story to return to the front car. Talk to Watts and select Yeah. Approach Rinoa on the first roof, then select Next train car for each crossing and follow the jump prompt. Down takes Squall to the panel. Up takes him back when the game allows it. After both couplings, talk to Rinoa in the front car.
+
+Listen for four separate digits. They repeat at the entry prompt. Use your usual controls in the order given. **1** is Cancel, **2** is Confirm, **3** is Card and **4** is Menu. A **low tone** warns of the blue guard and a **high tone** warns of the red guard. Adjust Notifications in Accessibility to change their volume. Hold Rotate Camera Left (L1 or LB) at the first coupling or Rotate Camera Right (R1 or RB) at the second to check the windows. The second car has no lookout calls. A quiet window is no guarantee the way is clear. You control climbing and entry, and the timer keeps running.
 
 After the Dollet exam, follow **Story** to Seifer and then take the elevator to the second floor. Enter the second-floor hallway and wait there for the results. Talking to Zell is optional. After dismissal, you can speak to Cid before returning to the classroom hallway.
 

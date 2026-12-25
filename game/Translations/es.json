@@ -1,5 +1,10 @@
 {
   "speech": {
+    "Approach Rinoa": "Acércate a Rinoa",
+    "Hold L1 or LB to look left": "Mantén pulsado L1 o LB para mirar a la izquierda",
+    "Hold R1 or RB to look right": "Mantén pulsado R1 o RB para mirar a la derecha",
+    "Low tone, blue guard": "Tono grave, guardia azul",
+    "High tone, red guard": "Tono agudo, guardia rojo",
     "Auto-walk": "Marcha automática",
     "Release the trigger": "Suelta el gatillo",
     "Tap Card repeatedly": "Pulsa varias veces el botón de cartas",

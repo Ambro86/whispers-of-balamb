@@ -20,6 +20,8 @@ internal sealed class TrainInput
     private readonly long[] probeAfter = new long[4];
     internal bool Italian { get; private set; }
 
+    internal TrainInput(bool italian = false) => Italian = italian;
+
     internal void SetDevice(bool usePad) => controller = usePad;
 
     private void Load()
@@ -107,14 +109,22 @@ internal sealed class TrainInput
         else if (keyPressed) SetDevice(false);
     }
 
-    private string Name(char digit) => (controller == true ? buttons : keys)[digit - '1'] switch
+    private string Name(char digit)
     {
-        "A" => "a", "B" => "bi", "C" => "ci", "V" => "vi", "X" => "ics", "Y" => "ipsilon",
-        string other => other
-    };
+        string label = (controller == true ? buttons : keys)[digit - '1'];
+        return Italian ? label switch
+        {
+            "A" => "a", "B" => "bi", "C" => "ci", "V" => "vi", "X" => "ics", "Y" => "ipsilon",
+            _ => label
+        } : label;
+    }
 
-    internal string Sequence(char a, char b, char c, char d) =>
-        string.Join(", ", Name(a), Name(b), Name(c), Name(d));
+    // TrainKeypad.Decode validates the four substitutions. Keep digits until
+    // an input source is known, and resolve again when the entry window opens.
+    internal string Sequence(string digits) =>
+        controller == null || digits is not [>= '1' and <= '4', ',', ' ', >= '1' and <= '4', ',', ' ',
+            >= '1' and <= '4', ',', ' ', >= '1' and <= '4', '.'] ? digits :
+            $"{Name(digits[0])}, {Name(digits[3])}, {Name(digits[6])}, {Name(digits[9])}.";
 
     internal string Diagram() => (controller == true ? "Controller" : "Tastiera") +
         $". Uno, {Name('1')}. Due, {Name('2')}. Tre, {Name('3')}. Quattro, {Name('4')}.";

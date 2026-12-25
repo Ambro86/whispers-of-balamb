@@ -1,5 +1,10 @@
 {
   "speech": {
+    "Approach Rinoa": "リノアに近づく",
+    "Hold L1 or LB to look left": "L1かLBを押し続けて左を見る",
+    "Hold R1 or RB to look right": "R1かRBを押し続けて右を見る",
+    "Low tone, blue guard": "低い音は青い警備兵",
+    "High tone, red guard": "高い音は赤い警備兵",
     "Auto-walk": "自動歩行",
     "Release the trigger": "トリガーを離してください",
     "Tap Card repeatedly": "カードボタンを連打してください",

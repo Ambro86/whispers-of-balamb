@@ -253,6 +253,8 @@ internal sealed class GameNavigation
         // A conversation or crossing can advance the objective a few frames
         // before the engine changes rooms. Clear it without an erroneous
         // "target unavailable" announcement over the start of the new scene.
+        if (frame.TrainCrossed && selected == 500 && selectedScript == (frame.Id == 902 ? 99 : 83))
+            ResetSelection();
         if (group == StoryGroup && selected >= 0 && selectedStory != frame.StoryProgress)
         {
             if (StoryNavigation.SameForestExit(frame, selectedStory, selected, selectedScript))

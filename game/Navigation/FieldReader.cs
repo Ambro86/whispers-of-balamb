@@ -57,6 +57,8 @@ internal sealed class FieldSnapshot
     internal List<FieldObstacle> Obstacles;
     internal List<FieldTarget> Targets;
     internal int StoryProgress = -1;
+    internal int TrainStep = -1;
+    internal bool TrainCrossed;
     internal int DormitoryCostume = -1;
     internal bool CidGiftReceived;
     internal bool? TicketBought, ContactMet;
@@ -441,6 +443,9 @@ internal sealed partial class FieldReader
             TicketBought = field == 127 && stage == 205 && memory.Byte(StoryProgress + (661 - 256), out byte ticket)
                 ? (ticket & 32) != 0 : null,
             ContactMet = field == 919 && stage == 235 ? StationContact(count) : null,
+            TrainStep = field is >= 892 and <= 895 && memory.Word(FieldSequenceProgress, out ushort trainStep)
+                ? trainStep : -1,
+            TrainCrossed = field is 902 or 903 && CrossedEscortLine(field),
             JuliaStep = field == 738 && stage == 228 && memory.Byte(StoryProgress + (1025 - 256), out byte julia)
                 ? julia : -1,
             // bgsido_2, Cid's interaction 78 sets B460 bit zero after the presentation.
@@ -951,6 +956,15 @@ internal sealed partial class FieldReader
                 continue;
             }
 
+            // Rinoa's large push radius on the first roof starts the briefing.
+            // Script 18 disables it, jumps to the next car and hides the model.
+            if ((field, model, entity) == (930, 3, 15) && Word(actors, offset + 0x1F6) == 300 &&
+                actors[offset + 0x24C] == 0 && memory.Word(StoryProgress, out ushort roof) && roof == 255)
+            {
+                targets.Add(new FieldTarget(id, "Rinoa", CueKind.Person, point, collisionRadius - 16)
+                    { InteractionActor = -1 });
+                continue;
+            }
             // Both actors advance their scenes through physical contact.
             // Their ordinary talk scripts do not advance these objectives.
             if (actors[offset + 0x249] == 0 && collisionRadius is > 0 and <= 1024 &&
@@ -1912,6 +1926,14 @@ internal sealed partial class FieldReader
 
     // The complete clock face is painted into the upper gallery's base layer.
     private static bool GalleryClockInView(FieldCamera view) => view.ContainsBackgroundBox(-150, 60, 40, 160);
+
+    // The boarding trigger disables itself on contact. The movie runs
+    // before the field ID changes, so a missing target alone is ambiguous.
+    private bool CrossedEscortLine(ushort field) =>
+        memory.Byte(LineCount, out byte count) && count == 1 && memory.Dword(LineArray, out uint lines) &&
+        lines != 0 && memory.Word(lines + 0x178, out ushort script) && script == (field == 902 ? 99 : 83) &&
+        memory.Byte(lines + 0x194, out byte active) && active == 0 &&
+        memory.Byte(StoryProgress + (1044 - 256), out byte aboard) && aboard == (field == 902 ? 4 : 2);
 
     private bool IsLineActive(uint index) =>
         memory.Byte(LineCount, out byte count) && index < count && memory.Dword(LineArray, out uint lines) &&
